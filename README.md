@@ -31,4 +31,6 @@ npm start
 
 ## Deploy
 
-The app can be deployed as a Next.js project on Vercel by importing this repository and keeping the default build settings.
+GitHub Pages deploys the static export from the `main` branch after each push. The public site is available at:
+
+https://sanchay1908.github.io/Pi-Thon/
