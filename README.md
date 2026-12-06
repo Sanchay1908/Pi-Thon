@@ -27,7 +27,7 @@ npm start
 - Charts use Plotly.js.
 - The Math Coach computes symbolic derivatives, second derivatives, and tangent lines locally and explains common differentiation rules. It is not connected to a cloud AI service.
 - Appearance preferences are saved in the current browser.
-- User profile and progress data are stored in the browser; this prototype does not have server-side authentication or a database.
+- User profile and progress data are stored in the browser; the dashboard includes a seven-day XP chart that tracks XP earned from this update onward. This prototype does not have server-side authentication or a database.
 - Browser speech features depend on browser support.
 
 ## Deploy

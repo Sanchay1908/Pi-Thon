@@ -12,6 +12,7 @@ type Student = { name: string; email: string; xp: number; streak: number; level:
 type AppearanceTheme = "midnight" | "light" | "ocean" | "sunset";
 type AppearanceAccent = "violet" | "teal" | "rose";
 type Appearance = { theme: AppearanceTheme; accent: AppearanceAccent; waves: boolean; reducedMotion: boolean; textScale: number };
+type DailyXp = Record<string, number>;
 
 const defaultAppearance: Appearance = { theme: "midnight", accent: "violet", waves: true, reducedMotion: false, textScale: 100 };
 const appearanceThemes: { id: AppearanceTheme; label: string }[] = [
@@ -83,6 +84,24 @@ function evaluateNumber(expr: string, x: number): number | null {
   } catch { return null; }
 }
 function formatNumber(n: number) { return Number(n.toFixed(4)).toString(); }
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function readDailyXp(raw: string | null): DailyXp {
+  if (!raw) return {};
+  const parsed: unknown = JSON.parse(raw);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("Saved daily XP history has an unexpected format.");
+  }
+  const valid = Object.entries(parsed).every(([date, points]) =>
+    /^\d{4}-\d{2}-\d{2}$/.test(date) && typeof points === "number" && Number.isFinite(points) && points >= 0
+  );
+  if (!valid) throw new Error("Saved daily XP history contains invalid entries.");
+  return parsed as DailyXp;
+}
+function dailyXpKey(email: string) {
+  return `pithon-daily-xp-${email.toLowerCase()}`;
+}
 function equivalentMathExpressions(left:string,right:string) {
   const difference=nerdamer(`(${cleanExpression(left)})-(${cleanExpression(right)})`).toString();
   return nerdamer(difference).toString()==="0";
@@ -96,6 +115,7 @@ export default function Pithon() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [sound, setSound] = useState(true);
   const [student, setStudent] = useState<Student | null>(null);
+  const [activityWarning, setActivityWarning] = useState("");
   const [authName, setAuthName] = useState("");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -171,6 +191,16 @@ export default function Pithon() {
     const updated = { ...student, xp: student.xp + points, level: 1 + Math.floor((student.xp + points) / 250) };
     setStudent(updated);
     localStorage.setItem("pithon-student", JSON.stringify(updated));
+    try {
+      const key = dailyXpKey(student.email);
+      const dailyXp = readDailyXp(localStorage.getItem(key));
+      const today = localDateKey(new Date());
+      dailyXp[today] = (dailyXp[today] || 0) + points;
+      localStorage.setItem(key, JSON.stringify(dailyXp));
+      setActivityWarning("");
+    } catch {
+      setActivityWarning("XP was added, but the weekly activity chart could not be updated in this browser.");
+    }
   }
   function register() {
     setAuthError("");
@@ -199,7 +229,7 @@ export default function Pithon() {
     setView("dashboard");
     window.location.hash = "dashboard";
   }
-  function logout() { setStudent(null); localStorage.removeItem("pithon-student"); navigate("home"); }
+  function logout() { setStudent(null); setActivityWarning(""); localStorage.removeItem("pithon-student"); navigate("home"); }
 
   const authenticated = student !== null;
 
@@ -245,7 +275,7 @@ export default function Pithon() {
       {view === "home" && <Home navigate={navigate} />}
       {view === "login" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
       {view === "signup" && <Auth mode="signup" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={register} navigate={navigate} />}
-      {authenticated && view === "dashboard" && <Dashboard student={student} navigate={navigate} logout={logout} />}
+      {authenticated && view === "dashboard" && <Dashboard student={student} navigate={navigate} logout={logout} activityWarning={activityWarning} />}
       {!authenticated && view === "dashboard" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
       {view === "maths" && <MathsLab award={award} navigate={navigate} signedIn={authenticated} />}
       {view === "graph" && <GraphStudioInteractive award={award} />}
@@ -1011,10 +1041,64 @@ function Auth({ mode, name, setName, email, setEmail, password, setPassword, err
   );
 }
 
-function Dashboard({ student, navigate, logout }: { student: Student; navigate:(v:View)=>void; logout:()=>void }) {
-  const completeChallenge = () => navigate("maths");
+function Dashboard({ student, navigate, logout, activityWarning }: {
+  student: Student;
+  navigate:(v:View)=>void;
+  logout:()=>void;
+  activityWarning:string;
+}) {
+  const [dailyXp,setDailyXp]=useState<DailyXp>({});
+  const [weeklyBars,setWeeklyBars]=useState<{date:string;label:string;points:number}[]>([]);
+  const [clearedChallenges,setClearedChallenges]=useState(0);
+  const [dashboardNotice,setDashboardNotice]=useState(activityWarning);
+
+  useEffect(()=>{
+    setDashboardNotice(activityWarning);
+    try {
+      setDailyXp(readDailyXp(localStorage.getItem(dailyXpKey(student.email))));
+    } catch {
+      setDashboardNotice("Weekly XP history could not be read from this browser.");
+    }
+    try {
+      const saved:unknown=JSON.parse(localStorage.getItem("pithon-games-cleared")||"[]");
+      if(!Array.isArray(saved))throw new Error("Saved game progress has an unexpected format.");
+      setClearedChallenges(new Set(saved.filter((item):item is string=>typeof item==="string")).size);
+    } catch {
+      setDashboardNotice("Game challenge history could not be read from this browser.");
+    }
+  },[student.email,activityWarning]);
+
+  useEffect(()=>{
+    const today=new Date();
+    setWeeklyBars(Array.from({length:7},(_,index)=>{
+      const date=new Date(today);
+      date.setDate(today.getDate()-(6-index));
+      const key=localDateKey(date);
+      return {date:key,label:date.toLocaleDateString(undefined,{weekday:"short"}),points:dailyXp[key]||0};
+    }));
+  },[dailyXp]);
+
+  const weeklyTotal=weeklyBars.reduce((total,day)=>total+day.points,0);
+  const highestDay=Math.max(0,...weeklyBars.map(day=>day.points));
+  const currentLevelXp=student.xp%250;
+  const levelProgress=Math.floor(currentLevelXp/250*100);
+  const xpToNextLevel=250-currentLevelXp;
+  const tracks:{icon:string;title:string;description:string;view:View}[]=[
+    {icon:"∂",title:"Calculus Core",description:"Rules, derivatives, and challenges",view:"maths"},
+    {icon:"⌁",title:"Graph Studio",description:"Explore functions and their shapes",view:"graph"},
+    {icon:"◉",title:"Reality Lab",description:"Run interactive math experiments",view:"reality"},
+    {icon:"⚔",title:"Game Hall",description:"Earn points with playable challenges",view:"games"},
+  ];
+  const milestones=[
+    {title:"First 100 XP",detail:"Earn your first experience points",complete:student.xp>=100},
+    {title:"Level 2",detail:"Reach 250 total XP",complete:student.level>=2},
+    {title:"First game answer",detail:"Solve a challenge in the Game Hall",complete:clearedChallenges>0},
+  ];
+  const milestoneCount=milestones.filter(item=>item.complete).length;
+  const activeStreakDays=Math.min(7,Math.max(0,student.streak));
+
   return (
-    <section className="platform-page">
+    <section className="platform-page dashboard-page">
       <aside className="side-nav">
         <button className="side-brand" onClick={()=>navigate("dashboard")}><span className="brand-mark">±</span><b>PI-THON</b></button>
         <button className="selected" onClick={()=>navigate("dashboard")}>◫ <span>Dashboard</span></button>
@@ -1025,24 +1109,61 @@ function Dashboard({ student, navigate, logout }: { student: Student; navigate:(
         <div className="side-label">EXPLORE</div>
         <button onClick={()=>navigate("games")}>⚔ <span>Games</span></button>
         <button onClick={()=>navigate("history")}>◷ <span>Maths History</span></button>
-        <button onClick={()=>navigate("tutor")}>✦ <span>AI Tutor</span></button>
+        <button onClick={()=>navigate("tutor")}>✦ <span>Offline Math Coach</span></button>
         <button className="logout" onClick={logout}>↪ <span>Logout</span></button>
       </aside>
-      <div className="content">
-        <header className="welcome"><div><div className="eyebrow">MONDAY, LEARNING JOURNEY</div><h1>Welcome back, {student.name} <span>👋</span></h1></div><div className="streak">🔥 <div><b>{student.streak} day streak</b><small>Keep it going!</small></div></div></header>
-        <section className="stats-grid">
-          <div className="stat-card xp"><small>EXPERIENCE POINTS</small><strong>{student.xp} XP</strong><div className="progress"><i style={{width:`${Math.min(100,(student.xp%250)/2.5)}%`}}/></div><p>Level {student.level} · {250-(student.xp%250)} XP to next level</p></div>
-          <div className="stat-card"><small>CURRENT LESSON</small><strong>Basic Rules</strong><p>Power Rule &amp; derivatives</p><button onClick={()=>navigate("maths")}>Continue →</button></div>
-          <div className="stat-card"><small>TODAY'S CHALLENGE</small><strong>4 / 10</strong><p>6 questions remaining</p><button onClick={completeChallenge}>Continue challenge</button></div>
-        </section>
-        <div className="dashboard-grid">
-          <section className="panel-card learning-progress"><div className="panel-head"><div><small>YOUR JOURNEY</small><h2>Learning Progress</h2></div><button onClick={()=>navigate("maths")}>View academy →</button></div>
-            <div className="level-list">{lessons.map(([n,title,desc,status])=> <button key={n} className={status==="Active"?"level active":"level"} onClick={()=>navigate("maths")}><b>{n}</b><div><strong>{title}</strong><small>{desc}</small></div><span>{status==="Active"?n=== "4"?"61%": "Continue":"🔒"}</span></button>)}</div>
+      <div className="content system-content">
+        <header className="system-heading">
+          <div><div className="eyebrow">PI-THON / SYSTEM DASHBOARD</div><h1>Welcome back, {student.name}</h1><p>Your learning profile, progress, and next challenge.</p></div>
+          <div className="system-online"><span><i/> PROFILE ACTIVE</span><small>Progress is stored on this browser</small></div>
+        </header>
+        {dashboardNotice&&<p className="system-notice" role="status">{dashboardNotice}</p>}
+        <div className="system-grid">
+          <section className="system-card profile-card">
+            <div className="system-card-heading"><div><small>LEARNER PROFILE</small><h2>PI-THON SYSTEM</h2></div><span className="system-tag">LVL {student.level}</span></div>
+            <div className="profile-identity"><div className="system-avatar" aria-hidden="true">{student.name.charAt(0).toUpperCase()}</div><div><h3>{student.name}</h3><p>{student.email}</p><span className="profile-rank">CALCULUS EXPLORER</span></div></div>
+            <div className="profile-xp">
+              <div className="profile-xp-label"><span>EXPERIENCE POINTS</span><strong>{student.xp} XP</strong></div>
+              <div className="system-progress"><i style={{width:`${levelProgress}%`}}/></div>
+              <div className="profile-xp-label profile-xp-sub"><span>LEVEL {student.level}</span><span>{xpToNextLevel} XP TO NEXT LEVEL</span></div>
+            </div>
+            <div className="profile-stats"><div><small>DAILY STREAK</small><strong>🔥 {student.streak} days</strong></div><div><small>GAME ANSWERS</small><strong>{clearedChallenges} solved</strong></div></div>
           </section>
-          <div className="right-column">
-            <section className="panel-card ai-card"><div className="ai-orbit">∂</div><small>OFFLINE MATH COACH</small><h2>Ready to learn?</h2><p>Get symbolic derivatives and clear explanations of calculus rules.</p><button onClick={()=>navigate("tutor")}>Ask the Math Coach →</button></section>
-            <section className="panel-card activity"><div className="panel-head"><h2>Recent Activity</h2></div><div className="activity-item"><b className="green">✓</b><div><strong>Power rule practice</strong><small>Completed · 20 XP</small></div></div><div className="activity-item"><b className="purple">∂</b><div><strong>Derivative lab</strong><small>Opened today · 8 minutes</small></div></div></section>
-          </div>
+
+          <section className="system-card activity-card">
+            <div className="system-card-heading"><div><small>LEARNING HABITS · LAST 7 DAYS</small><h2>Weekly XP</h2></div><strong className="weekly-total">+{weeklyTotal} <small>XP</small></strong></div>
+            <div className="daily-xp-chart" role="img" aria-label={`XP earned over the last 7 days: ${weeklyTotal} XP`}>
+              {weeklyBars.map(day=><div className="daily-xp-day" key={day.date} title={`${day.date}: ${day.points} XP`}><span>{day.points||"·"}</span><div className="daily-xp-track"><i style={{height:`${highestDay?Math.max(8,day.points/highestDay*100):5}%`}}/></div><small>{day.label}</small></div>)}
+            </div>
+            {weeklyTotal===0&&<p className="chart-empty">Earn XP from a lesson or game to build your activity chart.</p>}
+            <div className="streak-week" aria-label={`${activeStreakDays} active days in current streak`}>
+              {weeklyBars.map((day,index)=><span key={`streak-${day.date}`} className={index>=7-activeStreakDays?"active":""} title={`${day.label}${index>=7-activeStreakDays?" · current streak":""}`}>{day.label.slice(0,1)}</span>)}
+              <b>{student.streak}-day streak</b>
+            </div>
+          </section>
+
+          <section className="system-card skill-card">
+            <div className="system-card-heading"><div><small>CHOOSE YOUR NEXT PATH</small><h2>Skill Tracks</h2></div></div>
+            <div className="skill-track-list">{tracks.map(track=><button key={track.view} className="skill-track" onClick={()=>navigate(track.view)}><span className="skill-icon">{track.icon}</span><span className="skill-track-copy"><strong>{track.title}</strong><small>{track.description}</small></span><span className="skill-arrow">↗</span></button>)}</div>
+          </section>
+
+          <section className="system-card level-goal-card">
+            <div className="system-card-heading"><div><small>NEXT LEVEL TARGET</small><h2>Level {student.level+1}</h2></div><span className="goal-crown">✦</span></div>
+            <div className="level-goal-content"><div className="level-ring" style={{background:`conic-gradient(var(--cyan) ${levelProgress}%, var(--grid) 0)`}} role="img" aria-label={`${levelProgress}% of this level completed`}><div><strong>{levelProgress}%</strong><small>COMPLETE</small></div></div><div><strong>{xpToNextLevel} XP remaining</strong><p>Keep learning to unlock your next PI-THON level.</p><button className="dashboard-link" onClick={()=>navigate("maths")}>Continue learning →</button></div></div>
+          </section>
+
+          <section className="system-card milestone-card">
+            <div className="system-card-heading"><div><small>ACHIEVEMENTS</small><h2>Milestones</h2></div><span className="system-tag">{milestoneCount}/{milestones.length}</span></div>
+            <div className="milestone-list">{milestones.map((item,index)=><div className={`milestone ${item.complete?"earned":""}`} key={item.title}><span>{item.complete?"✓":String(index+1).padStart(2,"0")}</span><div><strong>{item.title}</strong><small>{item.detail}</small></div></div>)}</div>
+          </section>
+
+          <section className="system-card mission-card">
+            <div className="mission-orbit">∂</div><small>DAILY MISSION</small><h2>Make one more idea click.</h2><p>Practice a derivative, explore a graph, or take on a game challenge.</p><button className="primary" onClick={()=>navigate("maths")}>Open Maths Lab →</button>
+          </section>
+
+          <section className="system-card coach-card">
+            <div className="coach-sigil">∂</div><div><small>OFFLINE MATH COACH</small><h2>Need a hint?</h2><p>Ask about derivatives, tangent lines, or calculus rules.</p><button className="dashboard-link" onClick={()=>navigate("tutor")}>Ask the Math Coach →</button></div>
+          </section>
         </div>
       </div>
     </section>
