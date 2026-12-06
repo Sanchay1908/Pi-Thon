@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import nerdamer from "nerdamer/all";
 import { evaluate } from "mathjs";
 
@@ -114,6 +114,7 @@ export default function Pithon() {
   const [appearanceNotice, setAppearanceNotice] = useState("");
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [sound, setSound] = useState(true);
+  const audioContextRef = useRef<AudioContext | null>(null);
   const [student, setStudent] = useState<Student | null>(null);
   const [activityWarning, setActivityWarning] = useState("");
   const [authName, setAuthName] = useState("");
@@ -175,16 +176,35 @@ export default function Pithon() {
     window.location.hash = next;
   }
   function clickSound() {
-    if (!sound) return;
-    try {
-      const ctx = new AudioContext();
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.frequency.value = 420;
-      gain.gain.value = 0.025;
-      oscillator.connect(gain); gain.connect(ctx.destination);
-      oscillator.start(); setTimeout(() => { oscillator.stop(); ctx.close(); }, 45);
-    } catch {}
+    if (!sound || typeof window.AudioContext === "undefined") return;
+    const context = audioContextRef.current ?? new window.AudioContext();
+    audioContextRef.current = context;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const startTime = context.currentTime;
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(720, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(380, startTime + 0.035);
+    gain.gain.setValueAtTime(0.018, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.035);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+    };
+    const play = () => {
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.035);
+    };
+    if (context.state === "suspended") {
+      void context.resume().then(play).catch(error => console.error("Could not resume click audio.", error));
+    } else {
+      play();
+    }
+  }
+  function handleButtonClick(event: MouseEvent<HTMLElement>) {
+    if (event.target instanceof Element && event.target.closest("button")) clickSound();
   }
   function award(points: number) {
     if (!student) return;
@@ -234,7 +254,7 @@ export default function Pithon() {
   const authenticated = student !== null;
 
   return (
-    <main className="app-shell" onClick={clickSound}>
+    <main className="app-shell" onClickCapture={handleButtonClick}>
       <div className="ambient-waves" aria-hidden="true">
         <svg className="wave-layer wave-layer-back" viewBox="0 0 3200 900" preserveAspectRatio="none">
           <path d="M0 400 C100 300 300 300 400 400 C500 500 700 500 800 400 C900 300 1100 300 1200 400 C1300 500 1500 500 1600 400 C1700 300 1900 300 2000 400 C2100 500 2300 500 2400 400 C2500 300 2700 300 2800 400 C2900 500 3100 500 3200 400 V900 H0Z" />
@@ -265,7 +285,7 @@ export default function Pithon() {
         </div>
         <div className="nav-actions">
           <button className="icon-button" onClick={() => updateAppearance({ theme: appearance.theme === "light" ? "midnight" : "light" })} title="Toggle light and dark theme" aria-label="Toggle light and dark theme">{appearance.theme === "light" ? "☀" : "☾"}</button>
-          <button className="icon-button" onClick={() => setSound(!sound)} title="Toggle sound">{sound ? "🔊" : "🔇"}</button>
+          <button className="icon-button" onClick={() => setSound(!sound)} title="Toggle click sounds" aria-label="Toggle click sounds">{sound ? "🔊" : "🔇"}</button>
           <button className="customize-trigger" onClick={() => setCustomizeOpen(value => !value)} aria-expanded={customizeOpen} aria-controls={customizeOpen ? "appearance-panel" : undefined}>Customize</button>
           {authenticated && <button className="avatar" onClick={() => navigate("dashboard")}>{student.name.charAt(0).toUpperCase()}<small>{student.level}</small></button>}
         </div>
