@@ -278,3 +278,6 @@ button:disabled{cursor:not-allowed;opacity:.55}
   .level-ring>div{width:78px;height:78px}
   .level-ring strong{font-size:20px}
 }
+
+body{font-family:var(--font-nunito),ui-rounded,"Segoe UI",sans-serif}
+h1,h2,h3,h4,h5,h6,.brand,.side-brand b{font-family:var(--font-fredoka),var(--font-nunito),ui-rounded,sans-serif}
