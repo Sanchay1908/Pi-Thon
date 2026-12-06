@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "PI-THON <±> | Where Mathematics Meets Reality",
-  description: "Interactive calculus learning with differentiation, graphing, and real-world simulations."
+  description: "Interactive calculus learning with graphs, games, real-world experiments, and a local math coach."
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

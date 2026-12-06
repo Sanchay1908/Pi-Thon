@@ -74,7 +74,7 @@ export default function Pithon() {
   }, [theme]);
 
   function navigate(next: View) {
-    if (next !== "home" && next !== "login" && next !== "signup" && !student) {
+    if (next === "dashboard" && !student) {
       setView("login");
       window.location.hash = "login";
       return;
@@ -152,7 +152,13 @@ export default function Pithon() {
               <button className={view === "games" ? "active" : ""} onClick={() => navigate("games")}>Games</button>
             </>
           ) : (
-            <><button onClick={() => navigate("home")}>Home</button><button onClick={() => navigate("login")}>Login</button></>
+            <>
+              <button onClick={() => navigate("home")}>Home</button>
+              <button className={view === "maths" ? "active" : ""} onClick={() => navigate("maths")}>Learn</button>
+              <button className={view === "reality" ? "active" : ""} onClick={() => navigate("reality")}>Experiments</button>
+              <button className={view === "games" ? "active" : ""} onClick={() => navigate("games")}>Games</button>
+              <button onClick={() => navigate("login")}>Login</button>
+            </>
           )}
         </div>
         <div className="nav-actions">
@@ -166,14 +172,15 @@ export default function Pithon() {
       {view === "login" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
       {view === "signup" && <Auth mode="signup" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={register} navigate={navigate} />}
       {authenticated && view === "dashboard" && <Dashboard student={student} navigate={navigate} logout={logout} />}
-      {authenticated && view === "maths" && <MathsLab award={award} navigate={navigate} />}
-      {authenticated && view === "graph" && <GraphStudioInteractive award={award} />}
-      {authenticated && view === "tutor" && <TutorInteractive student={student} />}
-      {authenticated && view === "games" && <Games award={award} />}
-      {authenticated && view === "reality" && <RealityInteractive />}
-      {authenticated && view === "history" && <HistoryInteractive />}
+      {!authenticated && view === "dashboard" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
+      {view === "maths" && <MathsLab award={award} navigate={navigate} signedIn={authenticated} />}
+      {view === "graph" && <GraphStudioInteractive award={award} />}
+      {view === "tutor" && <MathCoach student={student} />}
+      {view === "games" && <Games award={award} signedIn={authenticated} />}
+      {view === "reality" && <RealityLab />}
+      {view === "history" && <HistoryInteractive />}
 
-      {authenticated && <button className="floating assistant-float" onClick={() => setAssistantOpen(!assistantOpen)} aria-label="Open AI Tutor">✦<span>AI Tutor</span></button>}
+      {authenticated && <button className="floating assistant-float" onClick={() => setAssistantOpen(!assistantOpen)} aria-label="Open offline Math Coach">∂<span>Math Coach</span></button>}
       {authenticated && <button className="floating calculator-float" onClick={() => setCalculatorOpen(!calculatorOpen)} aria-label="Open calculator">⌨<span>Calculator</span></button>}
       {calculatorOpen && <Calculator onClose={() => setCalculatorOpen(false)} />}
       {assistantOpen && <AssistantPanel student={student} onClose={() => setAssistantOpen(false)} navigate={navigate} />}
@@ -325,69 +332,117 @@ function evaluateNumberWithParameters(expression:string,x:number,a:number,b:numb
   catch {return null;}
 }
 
-function Games({ award }: { award:(n:number)=>void }) {
-  const [game,setGame]=useState("Boss Battle");
-  const [score,setScore]=useState(0);
-  const [q,setQ]=useState(0);
-  const [answer,setAnswer]=useState("");
-  const [message,setMessage]=useState("");
-  const bossQuestions=[["Derivative of x²","2*x"],["Derivative of 7","0"],["Derivative of sin(x)","cos(x)"],["Derivative of e^x","e^x"]];
-  const detectiveQuestions=[["Which graph could represent y=x²?","a parabola opening upward"],["A horizontal line has slope","0"],["At a maximum, the derivative changes from","positive to negative"]];
-  const slopeQuestions=[["Slope of y=3x+2 at x=5","3"],["Slope of y=x² at x=4","8"],["Slope of y=sin(x) at x=0","1"]];
-  const missingQuestions=[["f′(x)=2x; f(x) could be","x^2"],["f′(x)=cos(x); f(x) could be","sin(x)"],["f′(x)=3; f(x) could be","3*x"]];
-  const questions = game==="Graph Detective" ? detectiveQuestions : game==="Slope Master" ? slopeQuestions : game==="Missing Function" ? missingQuestions : bossQuestions;
+type GameId = "boss" | "detective" | "slope" | "missing";
+type GameQuestion = { prompt:string; answer:string; hint:string; explanation:string; aliases?:string[]; mode?:"math"|"text" };
 
-  function resetQuestion(nextGame:string) {
-    setGame(nextGame);
-    setQ(0);
-    setAnswer("");
-    setMessage("");
+const gameCatalog:Record<GameId,{title:string;icon:string;description:string;questions:GameQuestion[]}> = {
+  boss:{
+    title:"Derivative Dragon",icon:"🐉",description:"Land four correct derivatives to defeat the dragon.",
+    questions:[
+      {prompt:"The dragon launches x² at you. What is its derivative?",answer:"2*x",hint:"Bring the exponent down, then reduce it by one.",explanation:"d/dx(x²) = 2x."},
+      {prompt:"A constant 7 is flying toward you. What is its derivative?",answer:"0",hint:"What is the rate of change of a constant?",explanation:"Constants do not change, so their derivative is zero."},
+      {prompt:"Find the derivative of sin(x).",answer:"cos(x)",hint:"Recall the standard derivative of sine.",explanation:"d/dx(sin(x)) = cos(x)."},
+      {prompt:"Find the derivative of eˣ.",answer:"e^x",hint:"The exponential eˣ is its own derivative.",explanation:"d/dx(eˣ) = eˣ."},
+    ],
+  },
+  detective:{
+    title:"Graph Detective",icon:"🔎",description:"Read the clues and identify what a graph is telling you.",
+    questions:[
+      {prompt:"A curve has a minimum at x = 2. What is its slope there?",answer:"0",hint:"At a smooth turning point, the tangent is horizontal.",explanation:"The tangent at a smooth minimum is horizontal, so f′(2) = 0."},
+      {prompt:"A graph is rising as x increases. What is true about its derivative?",answer:"positive",aliases:["greater than zero","above zero","+"],mode:"text",hint:"A rising curve has an upward slope.",explanation:"A positive derivative means the function is increasing."},
+      {prompt:"Which shape matches y = x²?",answer:"upward parabola",aliases:["parabola","u-shaped","opens upward"],mode:"text",hint:"It is U-shaped and has its lowest point at the origin.",explanation:"The positive x² coefficient makes the parabola open upward."},
+    ],
+  },
+  slope:{
+    title:"Slope Master",icon:"📐",description:"Differentiate each function and find the slope at the given point.",
+    questions:[
+      {prompt:"What is the slope of y = 3x + 2 at x = 5?",answer:"3",hint:"A straight line y = mx + b has slope m.",explanation:"The derivative of 3x + 2 is 3 everywhere."},
+      {prompt:"What is the slope of y = x² at x = 4?",answer:"8",hint:"Differentiate x², then substitute x = 4.",explanation:"y′ = 2x, so y′(4) = 8."},
+      {prompt:"What is the slope of y = sin(x) at x = 0?",answer:"1",hint:"Differentiate sine, then evaluate cos(0).",explanation:"y′ = cos(x), and cos(0) = 1."},
+    ],
+  },
+  missing:{
+    title:"Missing Function",icon:"🧩",description:"Work backwards from a derivative to find one possible original function.",
+    questions:[
+      {prompt:"If f′(x) = 2x, what is one possible f(x)?",answer:"x^2",hint:"Reverse the power rule: increase the power and divide by it.",explanation:"The derivative of x² is 2x. Any added constant would also work."},
+      {prompt:"If f′(x) = cos(x), what is one possible f(x)?",answer:"sin(x)",hint:"Which function has derivative cos(x)?",explanation:"The derivative of sin(x) is cos(x)."},
+      {prompt:"If f′(x) = 3, what is one possible f(x)?",answer:"3*x",hint:"What function has a constant slope of 3?",explanation:"The derivative of 3x is 3."},
+    ],
+  },
+};
+
+function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }) {
+  const [game,setGame]=useState<GameId>("boss");
+  const [scores,setScores]=useState<Record<GameId,number>>({boss:0,detective:0,slope:0,missing:0});
+  const [round,setRound]=useState(0);
+  const [answer,setAnswer]=useState("");
+  const [feedback,setFeedback]=useState("");
+  const [showHint,setShowHint]=useState(false);
+  const [cleared,setCleared]=useState<Set<string>>(new Set());
+  const current=gameCatalog[game];
+  const question=current.questions[round];
+  const complete=round===current.questions.length;
+
+  useEffect(()=>{
+    if(!signedIn)return;
+    try {
+      const saved=JSON.parse(localStorage.getItem("pithon-games-cleared")||"[]");
+      if(!Array.isArray(saved))throw new Error("Saved game progress has an unexpected format.");
+      setCleared(new Set(saved.filter((item):item is string=>typeof item==="string")));
+    } catch {setFeedback("Saved game progress could not be read; your current round still works normally.");}
+  },[signedIn]);
+
+  function choose(next:GameId){
+    setGame(next);setRound(0);setAnswer("");setFeedback("");setShowHint(false);
   }
-  function check() {
-    const normalized=(value:string)=>value.toLowerCase().replace(/\s/g,"").replace(/×/g,"*");
-    if(normalized(answer)===normalized(questions[q][1])) {
-      setScore(s=>s+100);
-      setMessage("Correct! +100 points");
-      award(15);
-      setTimeout(()=>{
-        setQ(i=>(i+1)%questions.length);
-        setAnswer("");
-        setMessage("");
-      },650);
-    } else {
-      setMessage("Not quite. Use the current rule and try again.");
+  function check(value=answer){
+    if(complete||feedback.startsWith("Correct"))return;
+    let correct=false;
+    if(question.mode==="text"){
+      const normalize=(text:string)=>text.toLowerCase().replace(/[\s.,!?]/g,"").replace(/×/g,"*").replace(/−/g,"-");
+      correct=[question.answer,...(question.aliases||[])].some(item=>normalize(item)===normalize(value));
+    }else{
+      try { correct=equivalentMathExpressions(value,question.answer); }
+      catch { correct=false; }
     }
+    if(!correct){setFeedback("Not quite yet. Try the hint, then check your answer again.");return;}
+    const key=`${game}:${round}`;
+    if(signedIn&&!cleared.has(key)){
+      const next=new Set(cleared);next.add(key);setCleared(next);
+      localStorage.setItem("pithon-games-cleared",JSON.stringify([...next]));
+      award(15);
+    }
+    setScores(previous=>({...previous,[game]:previous[game]+100}));
+    setFeedback(`Correct! ${question.explanation}${signedIn&&!cleared.has(key)?" · +15 XP":""}`);
+  }
+  function advance(){
+    if(round+1<current.questions.length){setRound(value=>value+1);setAnswer("");setFeedback("");setShowHint(false);}
+    else {setRound(current.questions.length);setAnswer("");setFeedback("");}
+  }
+  function restart(){
+    setRound(0);setAnswer("");setFeedback("");setShowHint(false);
   }
 
   return (
     <section className="platform-page">
       <aside className="side-nav compact">
         <div className="side-label">GAME HALL</div>
-        <button className={game==="Boss Battle"?"selected":""} onClick={()=>resetQuestion("Boss Battle")}>⚔ <span>Boss Battle</span></button>
-        <button className={game==="Graph Detective"?"selected":""} onClick={()=>resetQuestion("Graph Detective")}>◎ <span>Graph Detective</span></button>
-        <button className={game==="Slope Master"?"selected":""} onClick={()=>resetQuestion("Slope Master")}>⌁ <span>Slope Master</span></button>
-        <button className={game==="Missing Function"?"selected":""} onClick={()=>resetQuestion("Missing Function")}>? <span>Missing Function</span></button>
+        {(Object.keys(gameCatalog) as GameId[]).map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}>{gameCatalog[id].icon} <span>{id==="boss"?"Boss Battle":gameCatalog[id].title}</span></button>)}
       </aside>
-      <div className="content module-page">
-        <header className="module-header">
-          <div><div className="eyebrow">MATHS GAME HALL</div><h1>{game==="Boss Battle"?"Derivative Dragon":game}</h1></div>
-          <b>{score} pts</b>
-        </header>
-        {game==="Boss Battle" ? (
-          <div className="boss-arena">
-            <div className="boss"><div className="boss-dragon">🐉</div><b>Derivative Dragon</b><div className="health"><i style={{width:`${Math.max(8,100-score/4)}%`}}/></div></div>
-            <div className="battle-card"><small>CHALLENGE {q+1} OF {questions.length}</small><h2>{questions[q][0]}</h2><input value={answer} onChange={e=>setAnswer(e.target.value)} onKeyDown={e=>e.key==="Enter"&&check()} placeholder="Your answer"/><button className="primary" onClick={check}>Attack</button>{message&&<p className={message.startsWith("Correct")?"success":""}>{message}</p>}</div>
-          </div>
-        ) : (
-          <div className="challenge-card">
-            <div className="challenge-progress"><i style={{width:`${((q+1)/questions.length)*100}%`}}/></div>
-            <small>{game} · Question {q+1} of {questions.length}</small>
-            <h2>{questions[q][0]}</h2>
-            <input value={answer} onChange={e=>setAnswer(e.target.value)} onKeyDown={e=>e.key==="Enter"&&check()} placeholder="Type your answer"/>
-            <div className="answer-actions"><button className="secondary" onClick={()=>setMessage(`Hint: ${game==="Graph Detective"?"read the shape and key features.":game==="Slope Master"?"differentiate the function and substitute x.":"integrate or reverse the derivative."}`)}>Show hint</button><button className="primary" onClick={check}>Submit answer</button></div>
-            {message&&<div className={message.startsWith("Correct")?"feedback correct":"feedback"}>{message}</div>}
-          </div>
-        )}
+      <div className="content module-page game-hall">
+        <header className="module-header"><div><div className="eyebrow">MATHS GAME HALL · {signedIn?"XP SAVED ON THIS BROWSER":"PLAY AS A GUEST"}</div><h1>{complete?"Round complete":current.title}</h1><p className="game-intro">{current.description}</p></div><div className="game-score"><strong>{scores[game]}</strong><span>POINTS</span></div></header>
+        <div className="game-picker">{(Object.keys(gameCatalog) as GameId[]).map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}><span>{gameCatalog[id].icon}</span><b>{id==="boss"?"Boss Battle":gameCatalog[id].title}</b><small>{gameCatalog[id].questions.length} challenges</small></button>)}</div>
+        <div className={`game-stage ${game==="boss"?"dragon-stage":""}`}>
+          <section className="game-character">
+            <div className={`game-character-art ${complete?"victory":""}`}>{complete?"🏆":current.icon}</div>
+            <div className="game-character-title">{complete?"Nice work!":current.title}</div>
+            <p>{complete?"You cleared every question in this round.":"Solve the challenge to move the story forward."}</p>
+            {game==="boss"&&<><div className="health"><i style={{width:`${complete?0:Math.max(8,100-round/current.questions.length*100)}%`}}/></div><small>{complete?"DRAGON DEFEATED":`${current.questions.length-round} hits to go`}</small></>}
+          </section>
+          <section className="game-question-card">
+            {!complete?<><div className="game-question-meta"><span>CHALLENGE {round+1} / {current.questions.length}</span><span>{scores[game]} POINTS</span></div><div className="challenge-progress"><i style={{width:`${round/current.questions.length*100}%`}}/></div><h2>{question.prompt}</h2><label className="game-answer-label" htmlFor="game-answer">Your answer</label><input id="game-answer" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&check()} placeholder="Type an answer, e.g. 2*x" disabled={feedback.startsWith("Correct")}/><div className="game-actions"><button className="secondary" onClick={()=>setShowHint(value=>!value)}>{showHint?"Hide hint":"Get a hint"}</button><button className="primary" onClick={()=>check()} disabled={feedback.startsWith("Correct")}>Check answer</button></div>{showHint&&<div className="game-hint"><b>HINT</b><p>{question.hint}</p></div>}{feedback&&<div className={`feedback ${feedback.startsWith("Correct")?"correct":""}`} role="status">{feedback}</div>}{feedback.startsWith("Correct")&&<button className="primary next-game-question" onClick={advance}>{round+1===current.questions.length?"Finish round":"Next challenge"} →</button>}</>:<div className="game-complete"><div className="eyebrow">ROUND COMPLETE</div><h2>{current.title} cleared!</h2><p>You earned {scores[game]} points. Try another game or play this round again.</p><div className="answer-actions"><button className="secondary" onClick={restart}>Play again</button><button className="primary" onClick={()=>choose(game==="boss"?"detective":"boss")}>Try another game →</button></div></div>}
+          </section>
+        </div>
       </div>
     </section>
   );
@@ -398,6 +453,101 @@ function Reality() {
   const rad=angle*Math.PI/180;const range=(speed*speed*Math.sin(2*rad))/9.81;const max=(speed*speed*Math.sin(rad)*Math.sin(rad))/(2*9.81);
   const xs=[] as number[];const ys=[] as number[];for(let i=0;i<=80;i++){const t=i/80*(2*speed*Math.sin(rad)/9.81);xs.push(speed*Math.cos(rad)*t);ys.push(speed*Math.sin(rad)*t-4.905*t*t);}
   return <section className="platform-page"><aside className="side-nav compact"><div className="side-label">REALITY PROBLEMS</div><button className="selected">↗ <span>Projectile Motion</span></button><button>⇆ <span>Forces</span></button><button>∿ <span>Simple Harmonic</span></button><button>⌁ <span>Waves</span></button></aside><div className="content module-page"><header className="module-header"><div><div className="eyebrow">REAL-WORLD MATHEMATICS</div><h1>Projectile Motion Lab</h1></div><button className="secondary" onClick={()=>setRunning(!running)}>{running?"Pause":"Replay"}</button></header><div className="lab-grid"><section className="lab-panel"><div className="slider-control"><label>Launch speed <b>{speed} m/s</b></label><input type="range" min="5" max="50" value={speed} onChange={e=>setSpeed(Number(e.target.value))}/></div><div className="slider-control"><label>Launch angle <b>{angle}°</b></label><input type="range" min="5" max="85" value={angle} onChange={e=>setAngle(Number(e.target.value))}/></div><div className="stats-grid reality-stats"><div className="stat-card"><small>RANGE</small><strong>{range.toFixed(1)} m</strong></div><div className="stat-card"><small>MAX HEIGHT</small><strong>{max.toFixed(1)} m</strong></div></div><div className="graph-insight"><b>Mathematical model</b><p>x = v cos(θ)t<br/>y = v sin(θ)t − ½gt²</p></div></section><section className="lab-panel"><Plot data={[{x:xs,y:ys,type:"scatter",mode:"lines",line:{color:"#22d3ee",width:4},fill:"tozeroy",fillcolor:"rgba(34,211,238,.12)"},{x:[speed*Math.cos(rad)*(2*speed*Math.sin(rad)/9.81)],y:[0],type:"scatter",mode:"markers",marker:{size:12,color:"#ff9f43"}}]} layout={{autosize:true,height:430,paper_bgcolor:"var(--panel)",plot_bgcolor:"var(--panel)",font:{color:"var(--text)"},margin:{l:45,r:20,t:20,b:45},xaxis:{title:"Horizontal distance (m)",gridcolor:"var(--grid)"},yaxis:{title:"Height (m)",gridcolor:"var(--grid)"}}} config={{responsive:true,displaylogo:false}} style={{width:"100%"}} useResizeHandler/></section></div></div></section>;
+}
+
+function RealityLab() {
+  const [experiment,setExperiment]=useState<"projectile"|"force"|"oscillation"|"wave">("projectile");
+  const [parameter,setParameter]=useState(25);
+  const [secondParameter,setSecondParameter]=useState(45);
+  const [playing,setPlaying]=useState(false);
+  const [elapsed,setElapsed]=useState(0);
+  const [answer,setAnswer]=useState("");
+  const [missionFeedback,setMissionFeedback]=useState("");
+  const settings={
+    projectile:{title:"Projectile Motion",first:"Launch speed",firstUnit:"m/s",second:"Launch angle",secondUnit:"°",prompt:"What happens to the range when the launch angle moves closer to 45°?",answers:["maximum","max","greatest","farthest","more range","maximum range"]},
+    force:{title:"Force & Acceleration",first:"Mass",firstUnit:"kg",second:"Acceleration",secondUnit:"m/s²",prompt:"If the mass doubles while acceleration stays fixed, what happens to the force?",answers:["double","doubles","twice","2x","two times"]},
+    oscillation:{title:"Simple Harmonic Motion",first:"Amplitude",firstUnit:"m",second:"Angular frequency",secondUnit:"rad/s",prompt:"If the angular frequency doubles, does the period get longer or shorter?",answers:["shorter","decrease","decreases","get smaller"]},
+    wave:{title:"Wave Explorer",first:"Amplitude",firstUnit:"m",second:"Wave number",secondUnit:"rad/m",prompt:"If the wave number increases, what happens to the wavelength?",answers:["shorter","decrease","decreases","get smaller"]},
+  }[experiment];
+  const x:number[]=[];const y:number[]=[];
+  let metricLabel="",metric="",model="",observation="";
+  if(experiment==="projectile"){
+    const theta=secondParameter*Math.PI/180;
+    const flightTime=2*parameter*Math.sin(theta)/9.81;
+    for(let i=0;i<=100;i++){const t=flightTime*i/100;x.push(parameter*Math.cos(theta)*t);y.push(parameter*Math.sin(theta)*t-4.905*t*t);}
+    metricLabel="Horizontal range";metric=`${(parameter*parameter*Math.sin(2*theta)/9.81).toFixed(1)} m`;
+    model="x(t) = v cos(θ)t   ·   y(t) = v sin(θ)t − ½gt²";
+    observation=`At ${secondParameter}°, the ball stays in the air for ${flightTime.toFixed(2)} s and reaches ${(parameter*parameter*Math.sin(theta)**2/(2*9.81)).toFixed(1)} m high.`;
+  }else if(experiment==="force"){
+    for(let i=0;i<=100;i++){const acceleration=secondParameter*i/100;x.push(acceleration);y.push(parameter*acceleration);}
+    metricLabel="Applied force";metric=`${(parameter*secondParameter).toFixed(1)} N`;
+    model="F = m × a";
+    observation=`With ${parameter} kg of mass, every extra 1 m/s² of acceleration adds ${parameter} N of force.`;
+  }else if(experiment==="oscillation"){
+    const omega=secondParameter;
+    for(let i=0;i<=120;i++){const time=i/15;x.push(time);y.push(parameter*Math.cos(omega*time));}
+    metricLabel="Period";metric=`${(2*Math.PI/omega).toFixed(2)} s`;
+    model="x(t) = A cos(ωt)";
+    observation=`One cycle takes ${metric}. At t = 0 the oscillator starts at its maximum displacement of ${parameter} m.`;
+  }else{
+    const waveNumber=secondParameter;
+    for(let i=0;i<=120;i++){const position=i/12;x.push(position);y.push(parameter*Math.sin(waveNumber*position));}
+    metricLabel="Wavelength";metric=`${(2*Math.PI/waveNumber).toFixed(2)} m`;
+    model="y(x) = A sin(kx)   ·   λ = 2π/k";
+    observation=`One complete wave repeats every ${metric}. Increasing k packs more cycles into the same distance.`;
+  }
+  useEffect(()=>{
+    if(!playing)return;
+    const timer=window.setInterval(()=>setElapsed(frame=>Math.min(frame+1,x.length-1)),45);
+    return ()=>window.clearInterval(timer);
+  },[playing,x.length]);
+  useEffect(()=>{if(playing&&elapsed>=x.length-1)setPlaying(false);},[playing,elapsed,x.length]);
+
+  function choose(next:"projectile"|"force"|"oscillation"|"wave"){
+    setExperiment(next);setParameter({projectile:25,force:10,oscillation:5,wave:5}[next]);
+    setSecondParameter({projectile:45,force:5,oscillation:2,wave:4}[next]);
+    setPlaying(false);setElapsed(0);setAnswer("");setMissionFeedback("");
+  }
+  function runSimulation(){
+    if(playing){setPlaying(false);return;}
+    if(elapsed>=x.length-1)setElapsed(0);
+    setPlaying(true);
+  }
+  function checkMission(){
+    const value=answer.trim().toLowerCase().replace(/[\s.,!?]/g,"");
+    const correct=settings.answers.some(item=>item.replace(/[\s.,!?]/g,"")===value);
+    setMissionFeedback(correct?"Exactly! Now adjust the sliders and watch the graph change.":"Not quite—use the equation and slider values to make a prediction, then try again.");
+  }
+  const markerIndex=Math.min(elapsed,x.length-1);
+  const traces:any[]=[{x,y,type:"scatter",mode:"lines",line:{color:"#22d3ee",width:4},fill:experiment==="projectile"?"tozeroy":undefined,fillcolor:"rgba(34,211,238,.12)"}];
+  if((playing||elapsed>0)&&x.length)traces.push({x:[x[markerIndex]],y:[y[markerIndex]],type:"scatter",mode:"markers",marker:{size:15,color:"#ff9f43",line:{color:"#fff",width:2}}});
+  const firstMaximum=experiment==="projectile"?50:experiment==="force"?30:10;
+  const secondMinimum=experiment==="projectile"?5:0.5;
+  const secondMaximum=experiment==="projectile"?85:experiment==="force"?10:8;
+  const xAxis=experiment==="projectile"?"Horizontal distance (m)":experiment==="force"?"Acceleration (m/s²)":experiment==="oscillation"?"Time (s)":"Position (m)";
+  const yAxis=experiment==="projectile"?"Height (m)":experiment==="force"?"Force (N)":"Displacement (m)";
+  const complete=elapsed>=x.length-1&&!playing;
+  return (
+    <section className="platform-page">
+      <aside className="side-nav compact">
+        <div className="side-label">REALITY PROBLEMS</div>
+        {(["projectile","force","oscillation","wave"] as const).map(id=><button key={id} className={experiment===id?"selected":""} onClick={()=>choose(id)}>{id==="projectile"?"↗":id==="force"?"⇆":id==="oscillation"?"∿":"⌁"} <span>{{projectile:"Projectile Motion",force:"Forces",oscillation:"Simple Harmonic",wave:"Waves"}[id]}</span></button>)}
+      </aside>
+      <div className="content module-page reality-lab">
+        <header className="module-header"><div><div className="eyebrow">REAL-WORLD MATHEMATICS · INTERACTIVE LAB</div><h1>{settings.title}</h1><p className="game-intro">Change a parameter, predict what will happen, then run the experiment.</p></div><div className="reality-actions"><button className="primary" onClick={runSimulation}>{playing?"Pause simulation":complete?"Replay simulation":"Run simulation"} {playing?"Ⅱ":"▶"}</button><button className="secondary" onClick={()=>{setPlaying(false);setElapsed(0);}}>Reset</button></div></header>
+        <div className="lab-grid reality-grid">
+          <section className="lab-panel reality-controls">
+            <div className="eyebrow">EXPERIMENT CONTROLS</div>
+            <div className="slider-control"><label>{settings.first} <b>{parameter} {settings.firstUnit}</b></label><input aria-label={settings.first} type="range" min={experiment==="projectile"?5:1} max={firstMaximum} step=".5" value={parameter} onChange={event=>{setParameter(Number(event.target.value));setElapsed(0);setPlaying(false);}}/></div>
+            <div className="slider-control"><label>{settings.second} <b>{secondParameter} {settings.secondUnit}</b></label><input aria-label={settings.second} type="range" min={secondMinimum} max={secondMaximum} step=".5" value={secondParameter} onChange={event=>{setSecondParameter(Number(event.target.value));setElapsed(0);setPlaying(false);}}/></div>
+            <div className="stat-card reality-result"><small>{metricLabel}</small><strong>{metric}</strong><p>{observation}</p></div>
+            <div className="graph-insight"><b>The model</b><p className="formula">{model}</p><p>{experiment==="projectile"?"Assumes a level launch and ignores air resistance.":experiment==="force"?"For a fixed mass, force increases in direct proportion to acceleration.":experiment==="oscillation"?"An ideal oscillator repeats the same motion each cycle.":"A sine wave repeats after one wavelength, λ."}</p></div>
+          </section>
+          <section className="lab-panel reality-chart"><div className="chart-title"><div><div className="eyebrow">LIVE MODEL</div><h2>{playing?"Experiment running":complete?"Simulation complete":"Adjust the controls to explore"}</h2></div><span className={`simulation-status ${playing?"live":complete?"done":""}`}>{playing?"● LIVE":complete?"✓ DONE":"READY"}</span></div><Plot data={traces} layout={{autosize:true,height:440,paper_bgcolor:"#11162a",plot_bgcolor:"#11162a",font:{color:"#f4f7ff"},margin:{l:55,r:20,t:24,b:55},xaxis:{title:xAxis,gridcolor:"#29304a"},yaxis:{title:yAxis,gridcolor:"#29304a"}}} config={{responsive:true,displaylogo:false}} style={{width:"100%"}} useResizeHandler/><div className="reality-mission"><div><div className="eyebrow">MAKE A PREDICTION</div><p>{settings.prompt}</p></div><div className="reality-answer"><input aria-label="Your prediction" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&checkMission()} placeholder="Type your prediction"/><button className="secondary" onClick={checkMission}>Check</button></div>{missionFeedback&&<div className={`lesson-feedback ${missionFeedback.startsWith("Exactly")?"correct":"incorrect"}`} role="status">{missionFeedback}</div>}</div></section>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function RealityInteractive() {
@@ -472,7 +622,7 @@ function Tutor({ student }: { student:Student }) {
   return <section className="platform-page"><aside className="side-nav compact"><div className="side-label">AI TUTOR</div><button className="selected">✦ <span>Conversation</span></button><button>◎ <span>Daily Quiz</span></button><button>◷ <span>History</span></button></aside><div className="content module-page"><header className="module-header"><div><div className="eyebrow">PERSONALISED AI LEARNING</div><h1>PI-THON Voice Tutor</h1></div><div className="tutor-controls"><select value={language} onChange={e=>setLanguage(e.target.value)}><option>English</option><option>Tamil</option></select><button className={mode==="text"?"active":""} onClick={()=>setMode("text")}>Text</button><button className={mode==="voice"?"active":""} onClick={()=>setMode("voice")}>Voice</button></div></header><div className="chat-layout"><div className="chat-card">{messages.map((m,i)=><div key={i} className={`message ${m.from}`}>{m.from==="ai"&&<b>✦</b>}<p>{m.text}</p></div>)}</div><aside className="tutor-side"><div className="tutor-avatar">✦</div><h3>Lesson-aware</h3><p>Progress: Power rule</p><p>Next: Chain rule</p><button className="primary" onClick={listen}>🎙 {mode==="voice"?"Start listening":"Use microphone"}</button></aside></div>{mode==="text"&&<div className="chat-input"><input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Ask a question or answer the tutor…"/><button onClick={send}>Send →</button></div>}</div></section>;
 }
 
-function TutorInteractive({ student }: { student:Student }) {
+function TutorInteractiveLegacy({ student }: { student:Student }) {
   const [section,setSection]=useState<"conversation"|"quiz"|"history">("conversation");
   const [language,setLanguage]=useState("English");
   const [voice,setVoice]=useState(false);
@@ -521,6 +671,114 @@ function TutorInteractive({ student }: { student:Student }) {
   );
 }
 
+function localMathCoachReply(input:string):string {
+  const command=/(?:differentiate|derive|derivative\s+of|d\s*\/\s*dx|find\s+(?:the\s+)?derivative\s+of)\s+(.+?)(?:\s+at\s+x\s*=?\s*(-?\d+(?:\.\d+)?))?[?.!]*$/i.exec(input.trim());
+  if(command){
+    const expression=cleanExpression(command[1].trim().replace(/[?.!]+$/,""));
+    if(!expression)return "Please include a function, for example: Differentiate x^3.";
+    try{
+      const derivative=nerdamer.diff(expression,"x").toString();
+      const point=command[2];
+      if(point){
+        const slope=evaluateNumber(derivative,Number(point));
+        if(slope===null)return `The derivative is f′(x) = ${derivative}, but it is undefined at x = ${point}.`;
+        return `For f(x) = ${expression}, the derivative is f′(x) = ${derivative}. At x = ${point}, the slope is ${formatNumber(slope)}.`;
+      }
+      return `For f(x) = ${expression}, the derivative is f′(x) = ${derivative}. This result was computed locally with the symbolic math engine.`;
+    }catch{
+      return "I couldn't parse that function. Try a supported expression such as x^2, sin(x), or (x^2+1)^3.";
+    }
+  }
+  const lower=input.toLowerCase();
+  if(lower.includes("power rule"))return "Power rule: if f(x) = x^n, then f′(x) = n·x^(n−1). Bring the exponent down as a multiplier, then subtract 1 from the exponent. For example, d/dx(x^3) = 3x^2.";
+  if(lower.includes("chain rule"))return "Chain rule: for a function inside another function, differentiate the outside first and multiply by the derivative of the inside. Example: d/dx[sin(x^2)] = cos(x^2)·2x.";
+  if(lower.includes("product rule"))return "Product rule: d/dx[u·v] = u′v + uv′. Differentiate one factor at a time, keeping the other factor unchanged.";
+  if(lower.includes("quotient rule"))return "Quotient rule: d/dx[u/v] = (u′v − uv′)/v^2, provided v is not zero.";
+  if(lower.includes("tangent")||lower.includes("slope"))return "The derivative gives the slope of the tangent line. Ask me to find a derivative at a point, for example: Differentiate x^2 at x=3.";
+  if(lower.includes("hello")||lower.includes("hi ")||lower==="hi")return "Hi! I can calculate derivatives and explain the power, chain, product, and quotient rules. What would you like to explore?";
+  return "I’m the offline Math Coach: I can calculate supported derivatives and explain core rules, but I’m not connected to a cloud AI model. Try “Differentiate sin(x^2)”, “Differentiate x^3 at x=2”, or “Explain the chain rule”.";
+}
+
+function MathCoach({ student }: { student:Student|null }) {
+  type Message={from:"student"|"ai";text:string};
+  const [section,setSection]=useState<"conversation"|"quiz"|"history">("conversation");
+  const [language,setLanguage]=useState("English");
+  const [voice,setVoice]=useState(false);
+  const [voiceStatus,setVoiceStatus]=useState("");
+  const [messages,setMessages]=useState<Message[]>([{from:"ai",text:`Hi ${student?.name||"there"}! I’m your offline Math Coach. Ask me to differentiate a function, or choose one of the examples below.`}]);
+  const [text,setText]=useState("");
+  const [quizAnswer,setQuizAnswer]=useState("");
+  const [quizIndex,setQuizIndex]=useState(0);
+  const [quizFeedback,setQuizFeedback]=useState("");
+  const [quizSolved,setQuizSolved]=useState(false);
+  const quiz=[["Differentiate x³","3*x^2"],["Differentiate sin(x)","cos(x)"],["Differentiate (x²+1)³","6*x*(x^2+1)^2"]];
+
+  function speak(value:string){
+    if(!("speechSynthesis" in window)){setVoiceStatus("Speech playback is not available in this browser.");return;}
+    window.speechSynthesis.cancel();
+    const utterance=new SpeechSynthesisUtterance(value);
+    utterance.lang=language==="Tamil"?"ta-IN":"en-US";
+    window.speechSynthesis.speak(utterance);
+  }
+  function submitMessage(value=text){
+    const question=value.trim();
+    if(!question)return;
+    const reply=localMathCoachReply(question);
+    setMessages(previous=>[...previous,{from:"student",text:question},{from:"ai",text:reply}]);
+    setText("");
+    setVoiceStatus("");
+    if(voice)speak(reply);
+  }
+  function listen(){
+    const SpeechRecognition=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
+    if(!SpeechRecognition){setVoiceStatus("Speech recognition is not available here. You can still type a question and use text-to-speech.");return;}
+    try{
+      const recognition=new SpeechRecognition();
+      recognition.lang=language==="Tamil"?"ta-IN":"en-US";
+      recognition.onresult=(event:any)=>{setText(event.results[0][0].transcript);setVoiceStatus("Transcript ready—review it, then press Send.");};
+      recognition.onerror=()=>setVoiceStatus("Microphone access failed. Check this site’s microphone permission or type your question.");
+      recognition.start();
+      setVoiceStatus("Listening…");
+    }catch{
+      setVoiceStatus("Could not start speech recognition. Check microphone permission or type your question.");
+    }
+  }
+  function checkQuiz(){
+    if(!quizAnswer.trim()){setQuizFeedback("Enter your derivative before checking.");return;}
+    try{
+      if(equivalentMathExpressions(quizAnswer,quiz[quizIndex][1])){
+        setQuizFeedback("Correct! Your expression is mathematically equivalent.");
+        setQuizSolved(true);
+      }else setQuizFeedback("Not quite. Review the differentiation rule and try again.");
+    }catch{setQuizFeedback("Enter a valid mathematical expression for your answer.");}
+  }
+  function nextQuizQuestion(){
+    setQuizIndex(index=>(index+1)%quiz.length);
+    setQuizAnswer("");setQuizFeedback("");setQuizSolved(false);
+  }
+  function clearConversation(){
+    window.speechSynthesis?.cancel();
+    setMessages([{from:"ai",text:"Conversation cleared. Ask me to differentiate a function or explain a rule."}]);
+  }
+  return (
+    <section className="platform-page">
+      <aside className="side-nav compact">
+        <div className="side-label">MATH COACH</div>
+        <button className={section==="conversation"?"selected":""} onClick={()=>setSection("conversation")}>✦ <span>Ask a question</span></button>
+        <button className={section==="quiz"?"selected":""} onClick={()=>setSection("quiz")}>◎ <span>Practice quiz</span></button>
+        <button className={section==="history"?"selected":""} onClick={()=>setSection("history")}>◷ <span>Conversation</span></button>
+      </aside>
+      <div className="content module-page tutor-page">
+        <header className="module-header"><div><div className="eyebrow">MATHS HELP · AVAILABLE OFFLINE</div><h1>{section==="conversation"?"Your Math Coach":section==="quiz"?"Practice Quiz":"Conversation History"}</h1></div><div className="tutor-controls"><select aria-label="Speech language" value={language} onChange={event=>setLanguage(event.target.value)}><option>English</option><option>Tamil</option></select><button className={!voice?"active":""} onClick={()=>{setVoice(false);setVoiceStatus("");}}>Text</button><button className={voice?"active":""} onClick={()=>setVoice(true)}>Voice</button></div></header>
+        <div className="coach-notice"><b>Offline Math Coach</b><span>Derivative calculations and rule explanations run in your browser. A cloud AI service is not connected.</span></div>
+        {section==="conversation"&&<><div className="coach-prompts"><span>Try asking:</span>{["Differentiate sin(x^2)","Differentiate x^3 at x=2","Explain the chain rule"].map(prompt=><button key={prompt} onClick={()=>submitMessage(prompt)}>{prompt}</button>)}</div><div className="chat-layout"><div className="chat-card coach-chat">{messages.map((message,index)=><div key={`${index}-${message.from}`} className={`message ${message.from}`}><p>{message.text}</p>{message.from==="ai"&&<button className="speak-message" onClick={()=>speak(message.text)} aria-label="Read response aloud">▶</button>}</div>)}</div><aside className="tutor-side"><div className="tutor-avatar">∂</div><h3>Math, not guesswork</h3><p>Derivative answers are calculated symbolically with the math engine in this app.</p><button className="secondary" onClick={clearConversation}>Clear conversation</button></aside></div><div className="chat-input"><input value={text} onChange={event=>setText(event.target.value)} onKeyDown={event=>event.key==="Enter"&&submitMessage()} placeholder={voice?"Speak, then review the transcript…":"Ask for a derivative, slope, or rule explanation"} /><button className="secondary" onClick={listen} aria-label="Use microphone">🎙</button><button className="primary" onClick={()=>submitMessage()}>Send →</button></div>{voiceStatus&&<p className="voice-status" role="status">{voiceStatus}</p>}</>}
+        {section==="quiz"&&<div className="challenge-card"><div className="challenge-progress"><i style={{width:`${(quizIndex+1)/quiz.length*100}%`}}/></div><small>QUESTION {quizIndex+1} OF {quiz.length} · SYMBOLIC ANSWER CHECK</small><h2>{quiz[quizIndex][0]}</h2><input aria-label="Your derivative" value={quizAnswer} onChange={event=>{setQuizAnswer(event.target.value);setQuizFeedback("");setQuizSolved(false);}} onKeyDown={event=>event.key==="Enter"&&checkQuiz()} placeholder="Enter your derivative, e.g. 3*x^2"/><div className="answer-actions"><button className="primary" onClick={checkQuiz} disabled={quizSolved}>Check answer</button>{quizSolved&&<button className="secondary" onClick={nextQuizQuestion}>Next question →</button>}</div>{quizFeedback&&<div className={`feedback ${quizSolved?"correct":""}`} role="status">{quizFeedback}</div>}</div>}
+        {section==="history"&&<div className="chat-card coach-history">{messages.map((message,index)=><div key={`${index}-${message.from}`} className={`message ${message.from}`}><p><b>{message.from==="ai"?"Math Coach":"You"}:</b> {message.text}</p></div>)}</div>}
+      </div>
+    </section>
+  );
+}
+
 function HistoryInteractive() {
   const [section,setSection]=useState<"timeline"|"mathematicians"|"discoveries">("timeline");
   const content={
@@ -545,17 +803,17 @@ function Home({ navigate }: { navigate: (view: View) => void }) {
       <div className="hero-copy">
         <div className="eyebrow">THE FUTURE OF LEARNING MATHEMATICS</div>
         <h1>Where Mathematics<br/><span>Meets Reality.</span></h1>
-        <p>Explore calculus through living graphs, real-world simulations and an AI tutor that adapts to the way you learn.</p>
+        <p>Play with real maths: graph a function, run an experiment, solve a challenge, or ask the offline Math Coach. Explore first—no account needed.</p>
         <div className="hero-actions">
-          <button className="primary" onClick={() => navigate("signup")}>Get Started <span>→</span></button>
+          <button className="primary" onClick={() => navigate("games")}>Play a game <span>→</span></button>
           <button className="secondary" onClick={() => document.getElementById("experiences")?.scrollIntoView({ behavior: "smooth" })}>Explore PI-THON</button>
         </div>
-        <div className="trust-row"><span><b>9</b> Learning Levels</span><span><b>40+</b> Interactive Lessons</span><span><b>AI</b> Guided Practice</span></div>
+        <div className="trust-row"><span><b>4</b> Playable games</span><span><b>4</b> Live experiments</span><span><b>0</b> Sign-up required</span></div>
       </div>
       <div className="hero-preview">
         <div className="preview-card">
-          <div className="preview-head"><span>LIVE GRAPH</span><b>f(x) = x³ − 3x</b></div>
-          <svg viewBox="0 0 420 250" aria-label="Interactive derivative graph">
+          <div className="preview-head"><span>CALCULUS, IN MOTION</span><b>f(x) = x³ − 3x</b></div>
+          <svg viewBox="0 0 420 250" aria-label="Illustration of a function and tangent line">
             <defs><linearGradient id="line" x1="0" x2="1"><stop stopColor="#7c8cff"/><stop offset="1" stopColor="#22d3ee"/></linearGradient></defs>
             <g className="grid-lines">{[50,100,150,200,250,300,350].map(v=><line key={v} x1={v} x2={v} y1="20" y2="230"/>)}</g>
             <g className="grid-lines">{[40,80,120,160,200].map(v=><line key={v} x1="20" x2="400" y1={v} y2={v}/>)}</g>
@@ -567,9 +825,11 @@ function Home({ navigate }: { navigate: (view: View) => void }) {
         </div>
       </div>
       <div className="experiences" id="experiences">
-        <div className="experience-card"><div className="card-icon purple">∂</div><div><small>MATHEMATICS LAB</small><h3>Differentiation Academy</h3><p>Learn from first principles to advanced calculus.</p></div><button onClick={() => navigate("signup")}>Explore →</button></div>
-        <div className="experience-card"><div className="card-icon cyan">⌁</div><div><small>GRAPH STUDIO</small><h3>Visualise Every Function</h3><p>Plot curves, derivatives and 3D surfaces.</p></div><button onClick={() => navigate("signup")}>Open studio →</button></div>
-        <div className="experience-card"><div className="card-icon orange">✦</div><div><small>AI VOICE TUTOR</small><h3>Learn Through Conversation</h3><p>Guided hints in English or Tamil.</p></div><button onClick={() => navigate("signup")}>Talk now →</button></div>
+        <button className="experience-card" onClick={() => navigate("maths")}><span className="card-icon purple">∂</span><span><small>MATHEMATICS LAB</small><h3>Differentiation Academy</h3><p>Differentiate functions and explore their slopes.</p></span><span className="experience-link">Open lab →</span></button>
+        <button className="experience-card" onClick={() => navigate("graph")}><span className="card-icon cyan">⌁</span><span><small>GRAPH STUDIO</small><h3>Visualise Every Function</h3><p>Plot curves, derivatives and 3D surfaces.</p></span><span className="experience-link">Open studio →</span></button>
+        <button className="experience-card" onClick={() => navigate("reality")}><span className="card-icon orange">↗</span><span><small>REALITY LAB</small><h3>See Maths in Motion</h3><p>Launch a ball, move a wave, explore the forces.</p></span><span className="experience-link">Run an experiment →</span></button>
+        <button className="experience-card" onClick={() => navigate("games")}><span className="card-icon purple">⚔</span><span><small>GAME HALL</small><h3>Play Four Maths Games</h3><p>Beat the dragon, solve slope puzzles, crack the graph.</p></span><span className="experience-link">Play now →</span></button>
+        <button className="experience-card" onClick={() => navigate("tutor")}><span className="card-icon cyan">✦</span><span><small>OFFLINE MATH COACH</small><h3>Ask a Calculus Question</h3><p>Get symbolic derivatives and clear rule explanations.</p></span><span className="experience-link">Ask a question →</span></button>
       </div>
     </section>
   );
@@ -581,7 +841,7 @@ function Auth({ mode, name, setName, email, setEmail, password, setPassword, err
 }) {
   return (
     <section className="auth-page">
-      <div className="auth-art"><div className="brand-mark large">±</div><h2>Maths is a universe.<br/><span>Start exploring.</span></h2><p>Personal progress, adaptive practice and a tutor that remembers your learning journey.</p></div>
+      <div className="auth-art"><div className="brand-mark large">±</div><h2>Maths is a universe.<br/><span>Start exploring.</span></h2><p>Explore every lab without an account. Sign in to keep your progress on this browser.</p></div>
       <div className="auth-card">
         <div className="eyebrow">{mode === "login" ? "WELCOME BACK" : "CREATE YOUR ACCOUNT"}</div>
         <h1>{mode === "login" ? "Login to PI-THON" : "Join PI-THON"}</h1>
@@ -625,7 +885,7 @@ function Dashboard({ student, navigate, logout }: { student: Student; navigate:(
             <div className="level-list">{lessons.map(([n,title,desc,status])=> <button key={n} className={status==="Active"?"level active":"level"} onClick={()=>navigate("maths")}><b>{n}</b><div><strong>{title}</strong><small>{desc}</small></div><span>{status==="Active"?n=== "4"?"61%": "Continue":"🔒"}</span></button>)}</div>
           </section>
           <div className="right-column">
-            <section className="panel-card ai-card"><div className="ai-orbit">✦</div><small>PI-THON AI</small><h2>Ready to learn?</h2><p>I noticed the power rule is your next best step.</p><button onClick={()=>navigate("tutor")}>Ask your tutor →</button></section>
+            <section className="panel-card ai-card"><div className="ai-orbit">∂</div><small>OFFLINE MATH COACH</small><h2>Ready to learn?</h2><p>Get symbolic derivatives and clear explanations of calculus rules.</p><button onClick={()=>navigate("tutor")}>Ask the Math Coach →</button></section>
             <section className="panel-card activity"><div className="panel-head"><h2>Recent Activity</h2></div><div className="activity-item"><b className="green">✓</b><div><strong>Power rule practice</strong><small>Completed · 20 XP</small></div></div><div className="activity-item"><b className="purple">∂</b><div><strong>Derivative lab</strong><small>Opened today · 8 minutes</small></div></div></section>
           </div>
         </div>
@@ -634,7 +894,7 @@ function Dashboard({ student, navigate, logout }: { student: Student; navigate:(
   );
 }
 
-function MathsLab({ award, navigate }: { award:(n:number)=>void; navigate:(v:View)=>void }) {
+function MathsLab({ award, navigate, signedIn }: { award:(n:number)=>void; navigate:(v:View)=>void; signedIn:boolean }) {
   const [tab,setTab]=useState<"lesson"|"challenge"|"lab">("lab");
   const [lessonAnswer,setLessonAnswer]=useState("");
   const [lessonFeedback,setLessonFeedback]=useState("");
@@ -647,8 +907,8 @@ function MathsLab({ award, navigate }: { award:(n:number)=>void; navigate:(v:Vie
   function checkLessonAnswer(){
     try {
       if(equivalentMathExpressions(lessonAnswer,"20*x^3")) {
-        if(!lessonRewarded){award(10);setLessonRewarded(true);}
-        setLessonFeedback(lessonRewarded?"Already completed. Your answer is correct.":"Correct! 5·4 = 20, and the exponent drops from 4 to 3.");
+        if(!lessonRewarded){if(signedIn)award(10);setLessonRewarded(true);}
+        setLessonFeedback(lessonRewarded?"Already completed. Your answer is correct.":signedIn?"Correct! 5·4 = 20, and the exponent drops from 4 to 3. · +10 XP":"Correct! 5·4 = 20, and the exponent drops from 4 to 3.");
       } else setLessonFeedback("Not quite. Bring down the exponent 4, then subtract 1 from it.");
     } catch {setLessonFeedback("Enter a valid derivative expression, such as 20*x^3.");}
   }
@@ -658,9 +918,9 @@ function MathsLab({ award, navigate }: { award:(n:number)=>void; navigate:(v:Vie
     if(challengeComplete)return;
     try {
       if(equivalentMathExpressions(answer,challenge[challengeIndex][2])){
-        award(20);
-        if(challengeIndex===challenge.length-1){setChallengeComplete(true);setFeedback("Challenge complete! You solved all 10 differentiation questions.");return;}
-        setFeedback("Correct! +20 XP");
+        if(signedIn)award(20);
+        if(challengeIndex===challenge.length-1){setChallengeComplete(true);setFeedback(`Challenge complete! You solved all ${challenge.length} differentiation questions.${signedIn?" +20 XP":""}`);return;}
+        setFeedback(signedIn?"Correct! +20 XP":"Correct!");
         setTimeout(()=>{setChallengeIndex(i=>i+1);setAnswer("");setFeedback("");},700);
       } else setFeedback(`Not quite. Try again — hint: use the ${challengeIndex<4?"power":"appropriate differentiation"} rule.`);
     } catch {setFeedback("Enter a valid mathematical expression for your derivative.");}
@@ -685,7 +945,8 @@ function Calculator({ onClose }: { onClose:()=>void }) {
 }
 
 function AssistantPanel({ student, onClose, navigate }: { student:Student|null; onClose:()=>void; navigate:(v:View)=>void }) {
-  const [text,setText]=useState("");const [reply,setReply]=useState(`Hi ${student?.name||"there"}! What would you like to learn?`);
-  function send(){if(!text.trim())return;const user=text.trim();setText("");setReply(user.toLowerCase().includes("power")?"The power rule says d/dx[xⁿ] = nxⁿ⁻¹. Try explaining the exponent: what happens to it?":"Let's work from the definition. Identify the outer function and inner function, then apply the appropriate rule one step at a time.");}
-  return <section className="tool-panel assistant-panel"><header><div className="assistant-avatar">✦</div><div><small>PI-THON AI</small><h2>Learning Assistant</h2></div><button onClick={onClose}>×</button></header><div className="assistant-message"><b>PI-THON</b><p>{reply}</p></div><div className="assistant-actions"><button onClick={()=>navigate("tutor")}>Open Voice Tutor</button><button onClick={()=>navigate("maths")}>Differentiation Lab</button></div><div className="chat-input"><input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Ask PI-THON…"/><button onClick={send}>Send</button></div></section>;
+  const [text,setText]=useState("");
+  const [reply,setReply]=useState(`Hi ${student?.name||"there"}! I’m the offline Math Coach. Ask me to differentiate a function or explain a calculus rule.`);
+  function send(){if(!text.trim())return;setReply(localMathCoachReply(text.trim()));setText("");}
+  return <section className="tool-panel assistant-panel"><header><div className="assistant-avatar">∂</div><div><small>OFFLINE MATH COACH</small><h2>Math Coach</h2></div><button onClick={onClose} aria-label="Close Math Coach">×</button></header><div className="assistant-message"><b>Math Coach</b><p>{reply}</p></div><div className="assistant-actions"><button onClick={()=>navigate("tutor")}>Open Math Coach</button><button onClick={()=>navigate("maths")}>Differentiation Lab</button></div><div className="chat-input"><input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Try: Differentiate x^2 at x=3"/><button onClick={send}>Send</button></div></section>;
 }
