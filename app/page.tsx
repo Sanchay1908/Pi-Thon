@@ -9,6 +9,44 @@ const Plot: any = dynamic(() => import("react-plotly.js"), { ssr: false });
 
 type View = "home" | "login" | "signup" | "dashboard" | "maths" | "graph" | "tutor" | "games" | "reality" | "history";
 type Student = { name: string; email: string; xp: number; streak: number; level: number };
+type AppearanceTheme = "midnight" | "light" | "ocean" | "sunset";
+type AppearanceAccent = "violet" | "teal" | "rose";
+type Appearance = { theme: AppearanceTheme; accent: AppearanceAccent; waves: boolean; reducedMotion: boolean; textScale: number };
+
+const defaultAppearance: Appearance = { theme: "midnight", accent: "violet", waves: true, reducedMotion: false, textScale: 100 };
+const appearanceThemes: { id: AppearanceTheme; label: string }[] = [
+  { id: "midnight", label: "Midnight" },
+  { id: "light", label: "Light" },
+  { id: "ocean", label: "Ocean" },
+  { id: "sunset", label: "Sunset" },
+];
+const appearanceAccents: { id: AppearanceAccent; label: string; color: string }[] = [
+  { id: "violet", label: "Violet", color: "#7c72ff" },
+  { id: "teal", label: "Teal", color: "#0faaa4" },
+  { id: "rose", label: "Rose", color: "#e65391" },
+];
+const appearanceChartThemes: Record<AppearanceTheme, { panel: string; text: string; grid: string }> = {
+  midnight: { panel: "#11162a", text: "#f4f7ff", grid: "#29304a" },
+  light: { panel: "#ffffff", text: "#17203a", grid: "#d9deea" },
+  ocean: { panel: "#0d2f39", text: "#e9fbff", grid: "#20505a" },
+  sunset: { panel: "#35202b", text: "#fff3ec", grid: "#5a3b48" },
+};
+const appearanceChartAccents: Record<AppearanceAccent, { line: string; fill: string }> = {
+  violet: { line: "#7c72ff", fill: "rgba(124,114,255,.12)" },
+  teal: { line: "#0faaa4", fill: "rgba(15,170,164,.12)" },
+  rose: { line: "#e65391", fill: "rgba(230,83,145,.12)" },
+};
+
+function isAppearance(value: unknown): value is Appearance {
+  if (typeof value !== "object" || value === null) return false;
+  const saved = value as Record<string, unknown>;
+  return ["midnight", "light", "ocean", "sunset"].includes(String(saved.theme))
+    && ["violet", "teal", "rose"].includes(String(saved.accent))
+    && typeof saved.waves === "boolean"
+    && typeof saved.reducedMotion === "boolean"
+    && typeof saved.textScale === "number"
+    && [90, 100, 110, 120].includes(saved.textScale);
+}
 
 const lessons = [
   ["1", "Mathematical Foundations", "Variables, functions, domain and ranges", "Locked"],
@@ -52,7 +90,10 @@ function equivalentMathExpressions(left:string,right:string) {
 
 export default function Pithon() {
   const [view, setView] = useState<View>("home");
-  const [theme, setTheme] = useState("dark");
+  const [appearance, setAppearance] = useState<Appearance>(defaultAppearance);
+  const [appearanceReady, setAppearanceReady] = useState(false);
+  const [appearanceNotice, setAppearanceNotice] = useState("");
+  const [customizeOpen, setCustomizeOpen] = useState(false);
   const [sound, setSound] = useState(true);
   const [student, setStudent] = useState<Student | null>(null);
   const [authName, setAuthName] = useState("");
@@ -70,8 +111,39 @@ export default function Pithon() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    try {
+      const saved = localStorage.getItem("pithon-appearance");
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved);
+        if (isAppearance(parsed)) setAppearance(parsed);
+        else setAppearanceNotice("Saved appearance settings were invalid; using the default look.");
+      }
+    } catch {
+      setAppearanceNotice("Appearance settings could not be loaded; using the default look for this visit.");
+    } finally {
+      setAppearanceReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = appearance.theme;
+    root.dataset.accent = appearance.accent;
+    root.dataset.waves = String(appearance.waves);
+    root.dataset.motion = appearance.reducedMotion ? "reduce" : "full";
+    root.style.fontSize = `${appearance.textScale}%`;
+    if (!appearanceReady) return;
+    try {
+      localStorage.setItem("pithon-appearance", JSON.stringify(appearance));
+    } catch {
+      setAppearanceNotice("Your appearance is active for this visit but could not be saved in this browser.");
+    }
+  }, [appearance, appearanceReady]);
+
+  function updateAppearance(update: Partial<Appearance>) {
+    setAppearance(current => ({ ...current, ...update }));
+    setAppearanceNotice("");
+  }
 
   function navigate(next: View) {
     if (next === "dashboard" && !student) {
@@ -162,11 +234,13 @@ export default function Pithon() {
           )}
         </div>
         <div className="nav-actions">
-          <button className="icon-button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} title="Change theme">{theme === "dark" ? "☾" : "☀"}</button>
+          <button className="icon-button" onClick={() => updateAppearance({ theme: appearance.theme === "light" ? "midnight" : "light" })} title="Toggle light and dark theme" aria-label="Toggle light and dark theme">{appearance.theme === "light" ? "☀" : "☾"}</button>
           <button className="icon-button" onClick={() => setSound(!sound)} title="Toggle sound">{sound ? "🔊" : "🔇"}</button>
+          <button className="customize-trigger" onClick={() => setCustomizeOpen(value => !value)} aria-expanded={customizeOpen} aria-controls={customizeOpen ? "appearance-panel" : undefined}>Customize</button>
           {authenticated && <button className="avatar" onClick={() => navigate("dashboard")}>{student.name.charAt(0).toUpperCase()}<small>{student.level}</small></button>}
         </div>
       </nav>
+      {customizeOpen && <AppearancePanel appearance={appearance} onChange={updateAppearance} notice={appearanceNotice} onClose={() => setCustomizeOpen(false)} />}
 
       {view === "home" && <Home navigate={navigate} />}
       {view === "login" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
@@ -177,7 +251,7 @@ export default function Pithon() {
       {view === "graph" && <GraphStudioInteractive award={award} />}
       {view === "tutor" && <MathCoach student={student} />}
       {view === "games" && <Games award={award} signedIn={authenticated} />}
-      {view === "reality" && <RealityLab />}
+      {view === "reality" && <RealityLab appearance={appearance} />}
       {view === "history" && <HistoryInteractive />}
 
       {authenticated && <button className="floating assistant-float" onClick={() => setAssistantOpen(!assistantOpen)} aria-label="Open offline Math Coach">∂<span>Math Coach</span></button>}
@@ -332,7 +406,7 @@ function evaluateNumberWithParameters(expression:string,x:number,a:number,b:numb
   catch {return null;}
 }
 
-type GameId = "boss" | "detective" | "slope" | "missing";
+type GameId = "boss" | "detective" | "slope" | "missing" | "chain";
 type GameQuestion = { prompt:string; answer:string; hint:string; explanation:string; aliases?:string[]; mode?:"math"|"text" };
 
 const gameCatalog:Record<GameId,{title:string;icon:string;description:string;questions:GameQuestion[]}> = {
@@ -369,17 +443,28 @@ const gameCatalog:Record<GameId,{title:string;icon:string;description:string;que
       {prompt:"If f′(x) = 3, what is one possible f(x)?",answer:"3*x",hint:"What function has a constant slope of 3?",explanation:"The derivative of 3x is 3."},
     ],
   },
+  chain:{
+    title:"Chain Reaction",icon:"⛓️",description:"Unwrap nested functions and keep every chain-rule factor.",
+    questions:[
+      {prompt:"Differentiate (3x + 1)⁴.",answer:"12*(3*x+1)^3",hint:"Keep the outside power, then multiply by the derivative of 3x + 1.",explanation:"The outer derivative is 4(3x+1)³; multiplying by the inner derivative 3 gives 12(3x+1)³."},
+      {prompt:"Differentiate sin(2x).",answer:"2*cos(2*x)",hint:"Differentiate sine, then multiply by the derivative of 2x.",explanation:"The chain rule gives cos(2x)·2."},
+      {prompt:"Differentiate √(x² + 1).",answer:"x/sqrt(x^2+1)",hint:"Rewrite the square root as (x² + 1)^(1/2), then use the chain rule.",explanation:"The derivative is ½(x²+1)^(-1/2)·2x = x/√(x²+1)."},
+      {prompt:"Differentiate e^(x²).",answer:"2*x*e^(x^2)",hint:"The derivative of e^u is e^u·u′. Here u = x².",explanation:"The chain rule gives e^(x²)·2x."},
+      {prompt:"Differentiate ln(2x + 1).",answer:"2/(2*x+1)",hint:"The derivative of ln(u) is u′/u.",explanation:"With u = 2x + 1, the derivative is 2/(2x+1)."},
+    ],
+  },
 };
 
 function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }) {
   const [game,setGame]=useState<GameId>("boss");
-  const [scores,setScores]=useState<Record<GameId,number>>({boss:0,detective:0,slope:0,missing:0});
+  const [scores,setScores]=useState<Record<GameId,number>>({boss:0,detective:0,slope:0,missing:0,chain:0});
   const [round,setRound]=useState(0);
   const [answer,setAnswer]=useState("");
   const [feedback,setFeedback]=useState("");
   const [showHint,setShowHint]=useState(false);
   const [cleared,setCleared]=useState<Set<string>>(new Set());
   const current=gameCatalog[game];
+  const gameOrder=Object.keys(gameCatalog) as GameId[];
   const question=current.questions[round];
   const complete=round===current.questions.length;
 
@@ -427,11 +512,11 @@ function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }
     <section className="platform-page">
       <aside className="side-nav compact">
         <div className="side-label">GAME HALL</div>
-        {(Object.keys(gameCatalog) as GameId[]).map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}>{gameCatalog[id].icon} <span>{id==="boss"?"Boss Battle":gameCatalog[id].title}</span></button>)}
+        {gameOrder.map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}>{gameCatalog[id].icon} <span>{id==="boss"?"Boss Battle":gameCatalog[id].title}</span></button>)}
       </aside>
       <div className="content module-page game-hall">
         <header className="module-header"><div><div className="eyebrow">MATHS GAME HALL · {signedIn?"XP SAVED ON THIS BROWSER":"PLAY AS A GUEST"}</div><h1>{complete?"Round complete":current.title}</h1><p className="game-intro">{current.description}</p></div><div className="game-score"><strong>{scores[game]}</strong><span>POINTS</span></div></header>
-        <div className="game-picker">{(Object.keys(gameCatalog) as GameId[]).map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}><span>{gameCatalog[id].icon}</span><b>{id==="boss"?"Boss Battle":gameCatalog[id].title}</b><small>{gameCatalog[id].questions.length} challenges</small></button>)}</div>
+        <div className="game-picker">{gameOrder.map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}><span>{gameCatalog[id].icon}</span><b>{id==="boss"?"Boss Battle":gameCatalog[id].title}</b><small>{gameCatalog[id].questions.length} challenges</small></button>)}</div>
         <div className={`game-stage ${game==="boss"?"dragon-stage":""}`}>
           <section className="game-character">
             <div className={`game-character-art ${complete?"victory":""}`}>{complete?"🏆":current.icon}</div>
@@ -440,7 +525,7 @@ function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }
             {game==="boss"&&<><div className="health"><i style={{width:`${complete?0:Math.max(8,100-round/current.questions.length*100)}%`}}/></div><small>{complete?"DRAGON DEFEATED":`${current.questions.length-round} hits to go`}</small></>}
           </section>
           <section className="game-question-card">
-            {!complete?<><div className="game-question-meta"><span>CHALLENGE {round+1} / {current.questions.length}</span><span>{scores[game]} POINTS</span></div><div className="challenge-progress"><i style={{width:`${round/current.questions.length*100}%`}}/></div><h2>{question.prompt}</h2><label className="game-answer-label" htmlFor="game-answer">Your answer</label><input id="game-answer" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&check()} placeholder="Type an answer, e.g. 2*x" disabled={feedback.startsWith("Correct")}/><div className="game-actions"><button className="secondary" onClick={()=>setShowHint(value=>!value)}>{showHint?"Hide hint":"Get a hint"}</button><button className="primary" onClick={()=>check()} disabled={feedback.startsWith("Correct")}>Check answer</button></div>{showHint&&<div className="game-hint"><b>HINT</b><p>{question.hint}</p></div>}{feedback&&<div className={`feedback ${feedback.startsWith("Correct")?"correct":""}`} role="status">{feedback}</div>}{feedback.startsWith("Correct")&&<button className="primary next-game-question" onClick={advance}>{round+1===current.questions.length?"Finish round":"Next challenge"} →</button>}</>:<div className="game-complete"><div className="eyebrow">ROUND COMPLETE</div><h2>{current.title} cleared!</h2><p>You earned {scores[game]} points. Try another game or play this round again.</p><div className="answer-actions"><button className="secondary" onClick={restart}>Play again</button><button className="primary" onClick={()=>choose(game==="boss"?"detective":"boss")}>Try another game →</button></div></div>}
+            {!complete?<><div className="game-question-meta"><span>CHALLENGE {round+1} / {current.questions.length}</span><span>{scores[game]} POINTS</span></div><div className="challenge-progress"><i style={{width:`${round/current.questions.length*100}%`}}/></div><h2>{question.prompt}</h2><label className="game-answer-label" htmlFor="game-answer">Your answer</label><input id="game-answer" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&check()} placeholder="Type an answer, e.g. 2*x" disabled={feedback.startsWith("Correct")}/><div className="game-actions"><button className="secondary" onClick={()=>setShowHint(value=>!value)}>{showHint?"Hide hint":"Get a hint"}</button><button className="primary" onClick={()=>check()} disabled={feedback.startsWith("Correct")}>Check answer</button></div>{showHint&&<div className="game-hint"><b>HINT</b><p>{question.hint}</p></div>}{feedback&&<div className={`feedback ${feedback.startsWith("Correct")?"correct":""}`} role="status">{feedback}</div>}{feedback.startsWith("Correct")&&<button className="primary next-game-question" onClick={advance}>{round+1===current.questions.length?"Finish round":"Next challenge"} →</button>}</>:<div className="game-complete"><div className="eyebrow">ROUND COMPLETE</div><h2>{current.title} cleared!</h2><p>You earned {scores[game]} points. Try another game or play this round again.</p><div className="answer-actions"><button className="secondary" onClick={restart}>Play again</button><button className="primary" onClick={()=>choose(gameOrder[(gameOrder.indexOf(game)+1)%gameOrder.length])}>Try another game →</button></div></div>}
           </section>
         </div>
       </div>
@@ -455,8 +540,8 @@ function Reality() {
   return <section className="platform-page"><aside className="side-nav compact"><div className="side-label">REALITY PROBLEMS</div><button className="selected">↗ <span>Projectile Motion</span></button><button>⇆ <span>Forces</span></button><button>∿ <span>Simple Harmonic</span></button><button>⌁ <span>Waves</span></button></aside><div className="content module-page"><header className="module-header"><div><div className="eyebrow">REAL-WORLD MATHEMATICS</div><h1>Projectile Motion Lab</h1></div><button className="secondary" onClick={()=>setRunning(!running)}>{running?"Pause":"Replay"}</button></header><div className="lab-grid"><section className="lab-panel"><div className="slider-control"><label>Launch speed <b>{speed} m/s</b></label><input type="range" min="5" max="50" value={speed} onChange={e=>setSpeed(Number(e.target.value))}/></div><div className="slider-control"><label>Launch angle <b>{angle}°</b></label><input type="range" min="5" max="85" value={angle} onChange={e=>setAngle(Number(e.target.value))}/></div><div className="stats-grid reality-stats"><div className="stat-card"><small>RANGE</small><strong>{range.toFixed(1)} m</strong></div><div className="stat-card"><small>MAX HEIGHT</small><strong>{max.toFixed(1)} m</strong></div></div><div className="graph-insight"><b>Mathematical model</b><p>x = v cos(θ)t<br/>y = v sin(θ)t − ½gt²</p></div></section><section className="lab-panel"><Plot data={[{x:xs,y:ys,type:"scatter",mode:"lines",line:{color:"#22d3ee",width:4},fill:"tozeroy",fillcolor:"rgba(34,211,238,.12)"},{x:[speed*Math.cos(rad)*(2*speed*Math.sin(rad)/9.81)],y:[0],type:"scatter",mode:"markers",marker:{size:12,color:"#ff9f43"}}]} layout={{autosize:true,height:430,paper_bgcolor:"var(--panel)",plot_bgcolor:"var(--panel)",font:{color:"var(--text)"},margin:{l:45,r:20,t:20,b:45},xaxis:{title:"Horizontal distance (m)",gridcolor:"var(--grid)"},yaxis:{title:"Height (m)",gridcolor:"var(--grid)"}}} config={{responsive:true,displaylogo:false}} style={{width:"100%"}} useResizeHandler/></section></div></div></section>;
 }
 
-function RealityLab() {
-  const [experiment,setExperiment]=useState<"projectile"|"force"|"oscillation"|"wave">("projectile");
+function RealityLab({ appearance }: { appearance: Appearance }) {
+  const [experiment,setExperiment]=useState<"projectile"|"force"|"oscillation"|"wave"|"circular">("projectile");
   const [parameter,setParameter]=useState(25);
   const [secondParameter,setSecondParameter]=useState(45);
   const [playing,setPlaying]=useState(false);
@@ -468,6 +553,7 @@ function RealityLab() {
     force:{title:"Force & Acceleration",first:"Mass",firstUnit:"kg",second:"Acceleration",secondUnit:"m/s²",prompt:"If the mass doubles while acceleration stays fixed, what happens to the force?",answers:["double","doubles","twice","2x","two times"]},
     oscillation:{title:"Simple Harmonic Motion",first:"Amplitude",firstUnit:"m",second:"Angular frequency",secondUnit:"rad/s",prompt:"If the angular frequency doubles, does the period get longer or shorter?",answers:["shorter","decrease","decreases","get smaller"]},
     wave:{title:"Wave Explorer",first:"Amplitude",firstUnit:"m",second:"Wave number",secondUnit:"rad/m",prompt:"If the wave number increases, what happens to the wavelength?",answers:["shorter","decrease","decreases","get smaller"]},
+    circular:{title:"Circular Motion",first:"Radius",firstUnit:"m",second:"Angular speed",secondUnit:"rad/s",prompt:"If angular speed doubles while radius stays fixed, how does centripetal acceleration change?",answers:["four times","fourfold","quadruples","4x","four times greater"]},
   }[experiment];
   const x:number[]=[];const y:number[]=[];
   let metricLabel="",metric="",model="",observation="";
@@ -489,12 +575,19 @@ function RealityLab() {
     metricLabel="Period";metric=`${(2*Math.PI/omega).toFixed(2)} s`;
     model="x(t) = A cos(ωt)";
     observation=`One cycle takes ${metric}. At t = 0 the oscillator starts at its maximum displacement of ${parameter} m.`;
-  }else{
+  }else if(experiment==="wave"){
     const waveNumber=secondParameter;
     for(let i=0;i<=120;i++){const position=i/12;x.push(position);y.push(parameter*Math.sin(waveNumber*position));}
     metricLabel="Wavelength";metric=`${(2*Math.PI/waveNumber).toFixed(2)} m`;
     model="y(x) = A sin(kx)   ·   λ = 2π/k";
     observation=`One complete wave repeats every ${metric}. Increasing k packs more cycles into the same distance.`;
+  }else{
+    const omega=secondParameter;
+    const period=2*Math.PI/omega;
+    for(let i=0;i<=120;i++){const time=period*i/120;x.push(parameter*Math.cos(omega*time));y.push(parameter*Math.sin(omega*time));}
+    metricLabel="Centripetal acceleration";metric=`${(omega*omega*parameter).toFixed(1)} m/s²`;
+    model="aᶜ = ω²r   ·   v = ωr";
+    observation=`At radius ${parameter} m and angular speed ${omega} rad/s, the object moves at ${(omega*parameter).toFixed(1)} m/s.`;
   }
   useEffect(()=>{
     if(!playing)return;
@@ -503,9 +596,9 @@ function RealityLab() {
   },[playing,x.length]);
   useEffect(()=>{if(playing&&elapsed>=x.length-1)setPlaying(false);},[playing,elapsed,x.length]);
 
-  function choose(next:"projectile"|"force"|"oscillation"|"wave"){
-    setExperiment(next);setParameter({projectile:25,force:10,oscillation:5,wave:5}[next]);
-    setSecondParameter({projectile:45,force:5,oscillation:2,wave:4}[next]);
+  function choose(next:"projectile"|"force"|"oscillation"|"wave"|"circular"){
+    setExperiment(next);setParameter({projectile:25,force:10,oscillation:5,wave:5,circular:4}[next]);
+    setSecondParameter({projectile:45,force:5,oscillation:2,wave:4,circular:2}[next]);
     setPlaying(false);setElapsed(0);setAnswer("");setMissionFeedback("");
   }
   function runSimulation(){
@@ -519,19 +612,21 @@ function RealityLab() {
     setMissionFeedback(correct?"Exactly! Now adjust the sliders and watch the graph change.":"Not quite—use the equation and slider values to make a prediction, then try again.");
   }
   const markerIndex=Math.min(elapsed,x.length-1);
-  const traces:any[]=[{x,y,type:"scatter",mode:"lines",line:{color:"#22d3ee",width:4},fill:experiment==="projectile"?"tozeroy":undefined,fillcolor:"rgba(34,211,238,.12)"}];
+  const chartAccent=appearanceChartAccents[appearance.accent];
+  const chartTheme=appearanceChartThemes[appearance.theme];
+  const traces:any[]=[{x,y,type:"scatter",mode:"lines",line:{color:chartAccent.line,width:4},fill:experiment==="projectile"?"tozeroy":undefined,fillcolor:chartAccent.fill}];
   if((playing||elapsed>0)&&x.length)traces.push({x:[x[markerIndex]],y:[y[markerIndex]],type:"scatter",mode:"markers",marker:{size:15,color:"#ff9f43",line:{color:"#fff",width:2}}});
   const firstMaximum=experiment==="projectile"?50:experiment==="force"?30:10;
   const secondMinimum=experiment==="projectile"?5:0.5;
   const secondMaximum=experiment==="projectile"?85:experiment==="force"?10:8;
-  const xAxis=experiment==="projectile"?"Horizontal distance (m)":experiment==="force"?"Acceleration (m/s²)":experiment==="oscillation"?"Time (s)":"Position (m)";
-  const yAxis=experiment==="projectile"?"Height (m)":experiment==="force"?"Force (N)":"Displacement (m)";
+  const xAxis=experiment==="projectile"?"Horizontal distance (m)":experiment==="force"?"Acceleration (m/s²)":experiment==="oscillation"?"Time (s)":experiment==="circular"?"Horizontal position (m)":"Position (m)";
+  const yAxis=experiment==="projectile"?"Height (m)":experiment==="force"?"Force (N)":experiment==="circular"?"Vertical position (m)":"Displacement (m)";
   const complete=elapsed>=x.length-1&&!playing;
   return (
     <section className="platform-page">
       <aside className="side-nav compact">
         <div className="side-label">REALITY PROBLEMS</div>
-        {(["projectile","force","oscillation","wave"] as const).map(id=><button key={id} className={experiment===id?"selected":""} onClick={()=>choose(id)}>{id==="projectile"?"↗":id==="force"?"⇆":id==="oscillation"?"∿":"⌁"} <span>{{projectile:"Projectile Motion",force:"Forces",oscillation:"Simple Harmonic",wave:"Waves"}[id]}</span></button>)}
+        {(["projectile","force","oscillation","wave","circular"] as const).map(id=><button key={id} className={experiment===id?"selected":""} onClick={()=>choose(id)}>{id==="projectile"?"↗":id==="force"?"⇆":id==="oscillation"?"∿":id==="wave"?"⌁":"◉"} <span>{{projectile:"Projectile Motion",force:"Forces",oscillation:"Simple Harmonic",wave:"Waves",circular:"Circular Motion"}[id]}</span></button>)}
       </aside>
       <div className="content module-page reality-lab">
         <header className="module-header"><div><div className="eyebrow">REAL-WORLD MATHEMATICS · INTERACTIVE LAB</div><h1>{settings.title}</h1><p className="game-intro">Change a parameter, predict what will happen, then run the experiment.</p></div><div className="reality-actions"><button className="primary" onClick={runSimulation}>{playing?"Pause simulation":complete?"Replay simulation":"Run simulation"} {playing?"Ⅱ":"▶"}</button><button className="secondary" onClick={()=>{setPlaying(false);setElapsed(0);}}>Reset</button></div></header>
@@ -541,9 +636,9 @@ function RealityLab() {
             <div className="slider-control"><label>{settings.first} <b>{parameter} {settings.firstUnit}</b></label><input aria-label={settings.first} type="range" min={experiment==="projectile"?5:1} max={firstMaximum} step=".5" value={parameter} onChange={event=>{setParameter(Number(event.target.value));setElapsed(0);setPlaying(false);}}/></div>
             <div className="slider-control"><label>{settings.second} <b>{secondParameter} {settings.secondUnit}</b></label><input aria-label={settings.second} type="range" min={secondMinimum} max={secondMaximum} step=".5" value={secondParameter} onChange={event=>{setSecondParameter(Number(event.target.value));setElapsed(0);setPlaying(false);}}/></div>
             <div className="stat-card reality-result"><small>{metricLabel}</small><strong>{metric}</strong><p>{observation}</p></div>
-            <div className="graph-insight"><b>The model</b><p className="formula">{model}</p><p>{experiment==="projectile"?"Assumes a level launch and ignores air resistance.":experiment==="force"?"For a fixed mass, force increases in direct proportion to acceleration.":experiment==="oscillation"?"An ideal oscillator repeats the same motion each cycle.":"A sine wave repeats after one wavelength, λ."}</p></div>
+            <div className="graph-insight"><b>The model</b><p className="formula">{model}</p><p>{experiment==="projectile"?"Assumes a level launch and ignores air resistance.":experiment==="force"?"For a fixed mass, force increases in direct proportion to acceleration.":experiment==="oscillation"?"An ideal oscillator repeats the same motion each cycle.":experiment==="wave"?"A sine wave repeats after one wavelength, λ.":"The object moves at constant radius in an ideal horizontal circle."}</p></div>
           </section>
-          <section className="lab-panel reality-chart"><div className="chart-title"><div><div className="eyebrow">LIVE MODEL</div><h2>{playing?"Experiment running":complete?"Simulation complete":"Adjust the controls to explore"}</h2></div><span className={`simulation-status ${playing?"live":complete?"done":""}`}>{playing?"● LIVE":complete?"✓ DONE":"READY"}</span></div><Plot data={traces} layout={{autosize:true,height:440,paper_bgcolor:"#11162a",plot_bgcolor:"#11162a",font:{color:"#f4f7ff"},margin:{l:55,r:20,t:24,b:55},xaxis:{title:xAxis,gridcolor:"#29304a"},yaxis:{title:yAxis,gridcolor:"#29304a"}}} config={{responsive:true,displaylogo:false}} style={{width:"100%"}} useResizeHandler/><div className="reality-mission"><div><div className="eyebrow">MAKE A PREDICTION</div><p>{settings.prompt}</p></div><div className="reality-answer"><input aria-label="Your prediction" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&checkMission()} placeholder="Type your prediction"/><button className="secondary" onClick={checkMission}>Check</button></div>{missionFeedback&&<div className={`lesson-feedback ${missionFeedback.startsWith("Exactly")?"correct":"incorrect"}`} role="status">{missionFeedback}</div>}</div></section>
+          <section className="lab-panel reality-chart"><div className="chart-title"><div><div className="eyebrow">LIVE MODEL</div><h2>{playing?"Experiment running":complete?"Simulation complete":"Adjust the controls to explore"}</h2></div><span className={`simulation-status ${playing?"live":complete?"done":""}`}>{playing?"● LIVE":complete?"✓ DONE":"READY"}</span></div><Plot data={traces} layout={{autosize:true,height:440,paper_bgcolor:chartTheme.panel,plot_bgcolor:chartTheme.panel,font:{color:chartTheme.text},margin:{l:55,r:20,t:24,b:55},xaxis:{title:xAxis,gridcolor:chartTheme.grid},yaxis:{title:yAxis,gridcolor:chartTheme.grid,scaleanchor:experiment==="circular"?"x":undefined,scaleratio:1}}} config={{responsive:true,displaylogo:false}} style={{width:"100%"}} useResizeHandler/><div className="reality-mission"><div><div className="eyebrow">MAKE A PREDICTION</div><p>{settings.prompt}</p></div><div className="reality-answer"><input aria-label="Your prediction" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&checkMission()} placeholder="Type your prediction"/><button className="secondary" onClick={checkMission}>Check</button></div>{missionFeedback&&<div className={`lesson-feedback ${missionFeedback.startsWith("Exactly")?"correct":"incorrect"}`} role="status">{missionFeedback}</div>}</div></section>
         </div>
       </div>
     </section>
@@ -672,6 +767,40 @@ function TutorInteractiveLegacy({ student }: { student:Student }) {
 }
 
 function localMathCoachReply(input:string):string {
+  const tangent=/\b(?:tangent line to|equation of (?:the )?tangent (?:line )?(?:to)?|tangent to)\s+(.+?)\s+at\s+x\s*=?\s*(-?\d+(?:\.\d+)?)[?.!]*$/i.exec(input.trim());
+  if(tangent){
+    const expression=cleanExpression(tangent[1]);
+    const point=Number(tangent[2]);
+    try{
+      const derivative=nerdamer.diff(expression,"x").toString();
+      const slope=evaluateNumber(derivative,point);
+      const functionValue=evaluateNumber(expression,point);
+      if(slope===null||functionValue===null)return `I couldn't evaluate the function and its derivative at x = ${point}. Check the expression and point.`;
+      const intercept=functionValue-slope*point;
+      const linearTerm=`${formatNumber(slope)}x`;
+      const line=intercept===0?linearTerm:`${linearTerm} ${intercept<0?"-":"+"} ${formatNumber(Math.abs(intercept))}`;
+      return `At x = ${point}, f(x) = ${formatNumber(functionValue)} and the slope is ${formatNumber(slope)}. The tangent line is y = ${line}.`;
+    }catch{
+      return "I couldn't parse that function. Try “Tangent line to x^2 at x=3”.";
+    }
+  }
+  const secondOrder=/(?:second derivative of|differentiate twice(?: of)?|d\^2\s*\/\s*dx\^2 of)\s+(.+?)(?:\s+at\s+x\s*=?\s*(-?\d+(?:\.\d+)?))?[?.!]*$/i.exec(input.trim());
+  if(secondOrder){
+    const expression=cleanExpression(secondOrder[1]);
+    try{
+      const first=nerdamer.diff(expression,"x").toString();
+      const derivative=nerdamer.diff(first,"x").toString();
+      const point=secondOrder[2];
+      if(point){
+        const value=evaluateNumber(derivative,Number(point));
+        if(value===null)return `The second derivative is f″(x) = ${derivative}, but it is undefined at x = ${point}.`;
+        return `For f(x) = ${expression}, the second derivative is f″(x) = ${derivative}. At x = ${point}, f″(${point}) = ${formatNumber(value)}.`;
+      }
+      return `For f(x) = ${expression}, the second derivative is f″(x) = ${derivative}.`;
+    }catch{
+      return "I couldn't parse that function. Try “Second derivative of x^3”.";
+    }
+  }
   const command=/(?:differentiate|derive|derivative\s+of|d\s*\/\s*dx|find\s+(?:the\s+)?derivative\s+of)\s+(.+?)(?:\s+at\s+x\s*=?\s*(-?\d+(?:\.\d+)?))?[?.!]*$/i.exec(input.trim());
   if(command){
     const expression=cleanExpression(command[1].trim().replace(/[?.!]+$/,""));
@@ -694,6 +823,8 @@ function localMathCoachReply(input:string):string {
   if(lower.includes("chain rule"))return "Chain rule: for a function inside another function, differentiate the outside first and multiply by the derivative of the inside. Example: d/dx[sin(x^2)] = cos(x^2)·2x.";
   if(lower.includes("product rule"))return "Product rule: d/dx[u·v] = u′v + uv′. Differentiate one factor at a time, keeping the other factor unchanged.";
   if(lower.includes("quotient rule"))return "Quotient rule: d/dx[u/v] = (u′v − uv′)/v^2, provided v is not zero.";
+  if(lower.includes("exponential rule"))return "Exponential rule: d/dx(e^u) = e^u·u′. For example, d/dx(e^(x²)) = 2x·e^(x²).";
+  if(lower.includes("what is a derivative")||lower.includes("meaning of derivative"))return "A derivative measures the instantaneous rate of change of a function. Geometrically, it is the slope of the tangent line at a point.";
   if(lower.includes("tangent")||lower.includes("slope"))return "The derivative gives the slope of the tangent line. Ask me to find a derivative at a point, for example: Differentiate x^2 at x=3.";
   if(lower.includes("hello")||lower.includes("hi ")||lower==="hi")return "Hi! I can calculate derivatives and explain the power, chain, product, and quotient rules. What would you like to explore?";
   return "I’m the offline Math Coach: I can calculate supported derivatives and explain core rules, but I’m not connected to a cloud AI model. Try “Differentiate sin(x^2)”, “Differentiate x^3 at x=2”, or “Explain the chain rule”.";
@@ -711,7 +842,7 @@ function MathCoach({ student }: { student:Student|null }) {
   const [quizIndex,setQuizIndex]=useState(0);
   const [quizFeedback,setQuizFeedback]=useState("");
   const [quizSolved,setQuizSolved]=useState(false);
-  const quiz=[["Differentiate x³","3*x^2"],["Differentiate sin(x)","cos(x)"],["Differentiate (x²+1)³","6*x*(x^2+1)^2"]];
+  const quiz=[["Differentiate x³","3*x^2"],["Differentiate sin(x)","cos(x)"],["Differentiate (x²+1)³","6*x*(x^2+1)^2"],["Find the second derivative of x³","6*x"],["Find the tangent line to x² at x = 3","6*x-9"]];
 
   function speak(value:string){
     if(!("speechSynthesis" in window)){setVoiceStatus("Speech playback is not available in this browser.");return;}
@@ -771,7 +902,7 @@ function MathCoach({ student }: { student:Student|null }) {
       <div className="content module-page tutor-page">
         <header className="module-header"><div><div className="eyebrow">MATHS HELP · AVAILABLE OFFLINE</div><h1>{section==="conversation"?"Your Math Coach":section==="quiz"?"Practice Quiz":"Conversation History"}</h1></div><div className="tutor-controls"><select aria-label="Speech language" value={language} onChange={event=>setLanguage(event.target.value)}><option>English</option><option>Tamil</option></select><button className={!voice?"active":""} onClick={()=>{setVoice(false);setVoiceStatus("");}}>Text</button><button className={voice?"active":""} onClick={()=>setVoice(true)}>Voice</button></div></header>
         <div className="coach-notice"><b>Offline Math Coach</b><span>Derivative calculations and rule explanations run in your browser. A cloud AI service is not connected.</span></div>
-        {section==="conversation"&&<><div className="coach-prompts"><span>Try asking:</span>{["Differentiate sin(x^2)","Differentiate x^3 at x=2","Explain the chain rule"].map(prompt=><button key={prompt} onClick={()=>submitMessage(prompt)}>{prompt}</button>)}</div><div className="chat-layout"><div className="chat-card coach-chat">{messages.map((message,index)=><div key={`${index}-${message.from}`} className={`message ${message.from}`}><p>{message.text}</p>{message.from==="ai"&&<button className="speak-message" onClick={()=>speak(message.text)} aria-label="Read response aloud">▶</button>}</div>)}</div><aside className="tutor-side"><div className="tutor-avatar">∂</div><h3>Math, not guesswork</h3><p>Derivative answers are calculated symbolically with the math engine in this app.</p><button className="secondary" onClick={clearConversation}>Clear conversation</button></aside></div><div className="chat-input"><input value={text} onChange={event=>setText(event.target.value)} onKeyDown={event=>event.key==="Enter"&&submitMessage()} placeholder={voice?"Speak, then review the transcript…":"Ask for a derivative, slope, or rule explanation"} /><button className="secondary" onClick={listen} aria-label="Use microphone">🎙</button><button className="primary" onClick={()=>submitMessage()}>Send →</button></div>{voiceStatus&&<p className="voice-status" role="status">{voiceStatus}</p>}</>}
+        {section==="conversation"&&<><div className="coach-prompts"><span>Try asking:</span>{["Differentiate sin(x^2)","Differentiate x^3 at x=2","Second derivative of x^3","Tangent line to x^2 at x=3","Explain the chain rule"].map(prompt=><button key={prompt} onClick={()=>submitMessage(prompt)}>{prompt}</button>)}</div><div className="chat-layout"><div className="chat-card coach-chat">{messages.map((message,index)=><div key={`${index}-${message.from}`} className={`message ${message.from}`}><p>{message.text}</p>{message.from==="ai"&&<button className="speak-message" onClick={()=>speak(message.text)} aria-label="Read response aloud">▶</button>}</div>)}</div><aside className="tutor-side"><div className="tutor-avatar">∂</div><h3>Math, not guesswork</h3><p>Derivative answers are calculated symbolically with the math engine in this app.</p><button className="secondary" onClick={clearConversation}>Clear conversation</button></aside></div><div className="chat-input"><input value={text} onChange={event=>setText(event.target.value)} onKeyDown={event=>event.key==="Enter"&&submitMessage()} placeholder={voice?"Speak, then review the transcript…":"Ask for a derivative, slope, or rule explanation"} /><button className="secondary" onClick={listen} aria-label="Use microphone">🎙</button><button className="primary" onClick={()=>submitMessage()}>Send →</button></div>{voiceStatus&&<p className="voice-status" role="status">{voiceStatus}</p>}</>}
         {section==="quiz"&&<div className="challenge-card"><div className="challenge-progress"><i style={{width:`${(quizIndex+1)/quiz.length*100}%`}}/></div><small>QUESTION {quizIndex+1} OF {quiz.length} · SYMBOLIC ANSWER CHECK</small><h2>{quiz[quizIndex][0]}</h2><input aria-label="Your derivative" value={quizAnswer} onChange={event=>{setQuizAnswer(event.target.value);setQuizFeedback("");setQuizSolved(false);}} onKeyDown={event=>event.key==="Enter"&&checkQuiz()} placeholder="Enter your derivative, e.g. 3*x^2"/><div className="answer-actions"><button className="primary" onClick={checkQuiz} disabled={quizSolved}>Check answer</button>{quizSolved&&<button className="secondary" onClick={nextQuizQuestion}>Next question →</button>}</div>{quizFeedback&&<div className={`feedback ${quizSolved?"correct":""}`} role="status">{quizFeedback}</div>}</div>}
         {section==="history"&&<div className="chat-card coach-history">{messages.map((message,index)=><div key={`${index}-${message.from}`} className={`message ${message.from}`}><p><b>{message.from==="ai"?"Math Coach":"You"}:</b> {message.text}</p></div>)}</div>}
       </div>
@@ -808,7 +939,7 @@ function Home({ navigate }: { navigate: (view: View) => void }) {
           <button className="primary" onClick={() => navigate("games")}>Play a game <span>→</span></button>
           <button className="secondary" onClick={() => document.getElementById("experiences")?.scrollIntoView({ behavior: "smooth" })}>Explore PI-THON</button>
         </div>
-        <div className="trust-row"><span><b>4</b> Playable games</span><span><b>4</b> Live experiments</span><span><b>0</b> Sign-up required</span></div>
+        <div className="trust-row"><span><b>5</b> Playable games</span><span><b>5</b> Live experiments</span><span><b>0</b> Sign-up required</span></div>
       </div>
       <div className="hero-preview">
         <div className="preview-card">
@@ -828,9 +959,33 @@ function Home({ navigate }: { navigate: (view: View) => void }) {
         <button className="experience-card" onClick={() => navigate("maths")}><span className="card-icon purple">∂</span><span><small>MATHEMATICS LAB</small><h3>Differentiation Academy</h3><p>Differentiate functions and explore their slopes.</p></span><span className="experience-link">Open lab →</span></button>
         <button className="experience-card" onClick={() => navigate("graph")}><span className="card-icon cyan">⌁</span><span><small>GRAPH STUDIO</small><h3>Visualise Every Function</h3><p>Plot curves, derivatives and 3D surfaces.</p></span><span className="experience-link">Open studio →</span></button>
         <button className="experience-card" onClick={() => navigate("reality")}><span className="card-icon orange">↗</span><span><small>REALITY LAB</small><h3>See Maths in Motion</h3><p>Launch a ball, move a wave, explore the forces.</p></span><span className="experience-link">Run an experiment →</span></button>
-        <button className="experience-card" onClick={() => navigate("games")}><span className="card-icon purple">⚔</span><span><small>GAME HALL</small><h3>Play Four Maths Games</h3><p>Beat the dragon, solve slope puzzles, crack the graph.</p></span><span className="experience-link">Play now →</span></button>
+        <button className="experience-card" onClick={() => navigate("games")}><span className="card-icon purple">⚔</span><span><small>GAME HALL</small><h3>Play Five Maths Games</h3><p>Beat the dragon, solve slope puzzles, and master the chain rule.</p></span><span className="experience-link">Play now →</span></button>
         <button className="experience-card" onClick={() => navigate("tutor")}><span className="card-icon cyan">✦</span><span><small>OFFLINE MATH COACH</small><h3>Ask a Calculus Question</h3><p>Get symbolic derivatives and clear rule explanations.</p></span><span className="experience-link">Ask a question →</span></button>
       </div>
+    </section>
+  );
+}
+
+function AppearancePanel({ appearance, onChange, notice, onClose }: {
+  appearance: Appearance;
+  onChange: (update: Partial<Appearance>) => void;
+  notice: string;
+  onClose: () => void;
+}) {
+  return (
+    <section className="appearance-panel" id="appearance-panel" role="dialog" aria-label="Customize appearance">
+      <header><div><div className="eyebrow">MAKE IT YOURS</div><h2>Customize PI-THON</h2></div><button className="appearance-close" onClick={onClose} aria-label="Close customization">×</button></header>
+      <fieldset><legend>Color theme</legend><div className="appearance-options">
+        {appearanceThemes.map(theme => <button key={theme.id} className={appearance.theme === theme.id ? "selected" : ""} aria-pressed={appearance.theme === theme.id} onClick={() => onChange({ theme: theme.id })}>{theme.label}</button>)}
+      </div></fieldset>
+      <fieldset><legend>Accent color</legend><div className="accent-options">
+        {appearanceAccents.map(accent => <button key={accent.id} className={appearance.accent === accent.id ? "selected" : ""} style={{ backgroundColor: accent.color }} aria-label={`${accent.label} accent`} aria-pressed={appearance.accent === accent.id} onClick={() => onChange({ accent: accent.id })} />)}
+      </div></fieldset>
+      <label className="appearance-range">Text size <span>{appearance.textScale}%</span><input aria-label="Text size" type="range" min="90" max="120" step="10" value={appearance.textScale} onChange={event => onChange({ textScale: Number(event.target.value) })} /></label>
+      <label className="appearance-toggle"><span>Animated wave background</span><input type="checkbox" checked={appearance.waves} onChange={event => onChange({ waves: event.target.checked })} /></label>
+      <label className="appearance-toggle"><span>Reduce motion</span><input type="checkbox" checked={appearance.reducedMotion} onChange={event => onChange({ reducedMotion: event.target.checked })} /></label>
+      <button className="secondary appearance-reset" onClick={() => onChange(defaultAppearance)}>Reset appearance</button>
+      <p className="appearance-saved" role={notice ? "alert" : "status"}>{notice || "Your choices are saved on this browser."}</p>
     </section>
   );
 }

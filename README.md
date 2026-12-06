@@ -1,6 +1,6 @@
 # PI-THON
 
-PI-THON is an interactive calculus learning website built with Next.js. Explore the differentiation and graph labs, play four calculus games, and run four adjustable real-world simulations without creating an account.
+PI-THON is an interactive calculus learning website built with Next.js. Explore the differentiation and graph labs, play five calculus games, and run five adjustable real-world simulations without creating an account. Use **Customize** in the top navigation to choose a theme and accent, adjust text size, or change motion and wave-background settings.
 
 ## Run locally
 
@@ -25,7 +25,8 @@ npm start
 
 - Math expressions are differentiated with Nerdamer and evaluated with Math.js.
 - Charts use Plotly.js.
-- The Math Coach computes symbolic derivatives locally and explains common differentiation rules. It is not connected to a cloud AI service.
+- The Math Coach computes symbolic derivatives, second derivatives, and tangent lines locally and explains common differentiation rules. It is not connected to a cloud AI service.
+- Appearance preferences are saved in the current browser.
 - User profile and progress data are stored in the browser; this prototype does not have server-side authentication or a database.
 - Browser speech features depend on browser support.
 
