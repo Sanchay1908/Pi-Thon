@@ -304,8 +304,8 @@ export default function Pithon() {
       {view === "reality" && <RealityLab appearance={appearance} />}
       {view === "history" && <HistoryInteractive />}
 
-      {authenticated && <button className="floating assistant-float" onClick={() => setAssistantOpen(!assistantOpen)} aria-label="Open offline Math Coach">∂<span>Math Coach</span></button>}
-      {authenticated && <button className="floating calculator-float" onClick={() => setCalculatorOpen(!calculatorOpen)} aria-label="Open calculator">⌨<span>Calculator</span></button>}
+      <button className="floating assistant-float" onClick={() => {setAssistantOpen(open=>!open);setCalculatorOpen(false);}} aria-label={assistantOpen?"Close Math Coach":"Open offline Math Coach"} aria-pressed={assistantOpen} title="Math Coach with voice assistant">∂<span>Math Coach</span></button>
+      <button className="floating calculator-float" onClick={() => {setCalculatorOpen(open=>!open);setAssistantOpen(false);}} aria-label={calculatorOpen?"Close calculator":"Open calculator"} aria-pressed={calculatorOpen} title="Scientific calculator">⌨<span>Calculator</span></button>
       {calculatorOpen && <Calculator onClose={() => setCalculatorOpen(false)} />}
       {assistantOpen && <AssistantPanel student={student} onClose={() => setAssistantOpen(false)} navigate={navigate} />}
     </main>
@@ -1292,6 +1292,59 @@ function Calculator({ onClose }: { onClose:()=>void }) {
 function AssistantPanel({ student, onClose, navigate }: { student:Student|null; onClose:()=>void; navigate:(v:View)=>void }) {
   const [text,setText]=useState("");
   const [reply,setReply]=useState(`Hi ${student?.name||"there"}! I’m the offline Math Coach. Ask me to differentiate a function or explain a calculus rule.`);
-  function send(){if(!text.trim())return;setReply(localMathCoachReply(text.trim()));setText("");}
-  return <section className="tool-panel assistant-panel"><header><div className="assistant-avatar">∂</div><div><small>OFFLINE MATH COACH</small><h2>Math Coach</h2></div><button onClick={onClose} aria-label="Close Math Coach">×</button></header><div className="assistant-message"><b>Math Coach</b><p>{reply}</p></div><div className="assistant-actions"><button onClick={()=>navigate("tutor")}>Open Math Coach</button><button onClick={()=>navigate("maths")}>Differentiation Lab</button></div><div className="chat-input"><input value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Try: Differentiate x^2 at x=3"/><button onClick={send}>Send</button></div></section>;
+  const [voiceReplies,setVoiceReplies]=useState(false);
+  const [listening,setListening]=useState(false);
+  const [voiceStatus,setVoiceStatus]=useState("");
+  const recognitionRef=useRef<any>(null);
+
+  useEffect(()=>()=>{recognitionRef.current?.stop();window.speechSynthesis?.cancel();},[]);
+
+  function speak(value:string){
+    if(!("speechSynthesis" in window)){setVoiceStatus("Spoken replies are not available in this browser.");return;}
+    window.speechSynthesis.cancel();
+    const utterance=new SpeechSynthesisUtterance(value);
+    utterance.lang="en-US";
+    utterance.onerror=()=>setVoiceStatus("The spoken reply could not be played in this browser.");
+    window.speechSynthesis.speak(utterance);
+  }
+  function listen(){
+    if(listening){recognitionRef.current?.stop();setListening(false);setVoiceStatus("Listening stopped.");return;}
+    const SpeechRecognition=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
+    if(!SpeechRecognition){setVoiceStatus("Microphone recognition is not available in this browser. You can still type and use spoken replies.");return;}
+    try{
+      const recognition=new SpeechRecognition();
+      recognitionRef.current=recognition;
+      recognition.lang="en-US";
+      recognition.onresult=(event:any)=>{setText(event.results[0][0].transcript);setVoiceStatus("Transcript ready—review it, then press Send.");};
+      recognition.onerror=()=>{recognitionRef.current=null;setListening(false);setVoiceStatus("Microphone access failed. Check this site’s permission or type your question.");};
+      recognition.onend=()=>{recognitionRef.current=null;setListening(false);};
+      recognition.start();
+      setListening(true);
+      setVoiceStatus("Listening…");
+    }catch{
+      setListening(false);
+      setVoiceStatus("Could not start speech recognition. Check microphone permission or type your question.");
+    }
+  }
+  function send(){
+    if(!text.trim())return;
+    const nextReply=localMathCoachReply(text.trim());
+    setReply(nextReply);
+    setText("");
+    setVoiceStatus("");
+    if(voiceReplies)speak(nextReply);
+  }
+
+  return (
+    <section className="tool-panel assistant-panel" aria-label="Offline Math Coach">
+      <header><div className="assistant-avatar">∂</div><div><small>OFFLINE MATH COACH</small><h2>Math Coach</h2></div><button onClick={onClose} aria-label="Close Math Coach">×</button></header>
+      <div className="assistant-voice-controls">
+        <span>Voice replies</span><button className={voiceReplies?"active":""} aria-pressed={voiceReplies} onClick={()=>setVoiceReplies(enabled=>!enabled)}>{voiceReplies?"On":"Off"}</button>
+      </div>
+      <div className="assistant-message"><b>Math Coach</b><p>{reply}</p><button className="speak-message" onClick={()=>speak(reply)} aria-label="Read response aloud">▶</button></div>
+      <div className="assistant-actions"><button onClick={()=>navigate("tutor")}>Open Math Coach</button><button onClick={()=>navigate("maths")}>Differentiation Lab</button></div>
+      <div className="chat-input"><input aria-label="Ask the Math Coach" value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} placeholder="Try: Differentiate x^2 at x=3"/><button className={listening?"active":""} onClick={listen} aria-label={listening?"Stop voice input":"Use voice input"}>{listening?"■":"🎙"}</button><button onClick={send}>Send</button></div>
+      {voiceStatus&&<p className="voice-status" role="status">{voiceStatus}</p>}
+    </section>
+  );
 }

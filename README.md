@@ -27,6 +27,7 @@ npm start
 - Charts use Plotly.js.
 - Graph Studio plots 2D functions, derivatives, and 3D surfaces, with graph colors matched to the selected appearance theme.
 - The Math Coach computes symbolic derivatives, second derivatives, and tangent lines locally and explains common differentiation rules. It is not connected to a cloud AI service.
+- The floating Math Coach and scientific calculator are available on every page. The coach supports optional microphone input and spoken replies when supported by the browser.
 - Appearance preferences are saved in the current browser.
 - User profile and progress data are stored in the browser; the signed-in dashboard shows a personalized seven-day cumulative XP graph. XP history is tracked from this update onward. This prototype does not have server-side authentication or a database.
 - Browser speech features depend on browser support.
