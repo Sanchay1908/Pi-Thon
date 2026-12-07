@@ -292,7 +292,7 @@ export default function Pithon() {
       </nav>
       {customizeOpen && <AppearancePanel appearance={appearance} onChange={updateAppearance} notice={appearanceNotice} onClose={() => setCustomizeOpen(false)} />}
 
-      {view === "home" && <Home navigate={navigate} student={student} />}
+      {view === "home" && <Home navigate={navigate} />}
       {view === "login" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
       {view === "signup" && <Auth mode="signup" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={register} navigate={navigate} />}
       {authenticated && view === "dashboard" && <Dashboard student={student} navigate={navigate} logout={logout} activityWarning={activityWarning} />}
@@ -987,64 +987,7 @@ function History() {
   return <section className="platform-page"><aside className="side-nav compact"><div className="side-label">HISTORY</div><button className="selected">◷ <span>Timeline</span></button><button>◎ <span>Mathematicians</span></button><button>∿ <span>Discoveries</span></button></aside><div className="content module-page"><header className="module-header"><div><div className="eyebrow">MATHEMATICS HISTORY</div><h1>How Calculus Changed Reality</h1></div></header><div className="timeline">{items.map((x,i)=><div className="timeline-item" key={x[0]}><div className="timeline-dot">{i+1}</div><small>{x[0]}</small><h2>{x[1]}</h2><p>{x[2]}</p></div>)}</div></div></section>;
 }
 
-function HomeProgressGraph({ student }: { student: Student }) {
-  const [weeklyProgress, setWeeklyProgress] = useState<{ date: string; label: string; xp: number }[]>([]);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    try {
-      const dailyXp = readDailyXp(localStorage.getItem(dailyXpKey(student.email)));
-      const today = new Date();
-      let total = 0;
-      setWeeklyProgress(Array.from({ length: 7 }, (_, index) => {
-        const date = new Date(today);
-        date.setDate(today.getDate() - (6 - index));
-        const dateKey = localDateKey(date);
-        total += dailyXp[dateKey] || 0;
-        return { date: dateKey, label: date.toLocaleDateString(undefined, { weekday: "short" }), xp: total };
-      }));
-      setError("");
-    } catch {
-      setError("Your progress history could not be read from this browser.");
-    }
-  }, [student.email]);
-
-  const totalXp = weeklyProgress[weeklyProgress.length - 1]?.xp || 0;
-  const maxXp = Math.max(10, ...weeklyProgress.map(day => day.xp));
-  const points = weeklyProgress.map((day, index) => ({
-    ...day,
-    x: 32 + index * 89,
-    y: 160 - (day.xp / maxXp) * 120,
-  }));
-  const linePoints = points.map(point => `${point.x},${point.y}`).join(" ");
-  const areaPoints = points.length ? `32,160 ${linePoints} 566,160` : "";
-
-  return (
-    <section className="home-progress-card" aria-labelledby="home-progress-title">
-      <div className="home-progress-heading">
-        <div><div className="eyebrow">YOUR LEARNING JOURNEY</div><h2 id="home-progress-title">Progress this week</h2><p>XP earned over the last seven days</p></div>
-        <div className="home-progress-total"><strong>+{totalXp}</strong><span>XP THIS WEEK</span></div>
-      </div>
-      {error ? <p className="home-progress-message" role="alert">{error}</p> : (
-        <>
-          <div className="home-progress-plot">
-            <svg viewBox="0 0 600 190" role="img" aria-label={`Cumulative XP progress this week: ${totalXp} XP`}>
-              <defs><linearGradient id="home-progress-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--cyan)" stopOpacity=".3"/><stop offset="100%" stopColor="var(--cyan)" stopOpacity="0"/></linearGradient></defs>
-              {[40, 100, 160].map(y => <line key={y} x1="32" x2="566" y1={y} y2={y} className="home-progress-gridline" />)}
-              {points.length > 0 && <polygon points={areaPoints} fill="url(#home-progress-fill)" />}
-              {points.length > 0 && <polyline points={linePoints} className="home-progress-line" />}
-              {points.map(point => <g key={point.date}><title>{point.date}: {point.xp} cumulative XP</title><circle cx={point.x} cy={point.y} r="4" className="home-progress-point" /></g>)}
-            </svg>
-            <div className="home-progress-labels">{points.map(point => <span key={point.date}>{point.label}</span>)}</div>
-          </div>
-          {!totalXp && <p className="home-progress-message">Earn XP in a lesson or game to start your progress graph.</p>}
-        </>
-      )}
-    </section>
-  );
-}
-
-function Home({ navigate, student }: { navigate: (view: View) => void; student: Student | null }) {
+function Home({ navigate }: { navigate: (view: View) => void }) {
   return (
     <section className="home">
       <div className="hero-orb orb-one">∫</div><div className="hero-orb orb-two">π</div>
@@ -1072,12 +1015,6 @@ function Home({ navigate, student }: { navigate: (view: View) => void; student: 
           </svg>
         </div>
       </div>
-      {student ? <HomeProgressGraph student={student} /> : (
-        <section className="home-progress-card home-progress-guest">
-          <div><div className="eyebrow">YOUR LEARNING JOURNEY</div><h2>Track your progress</h2><p>Create a profile to see your personal XP progress graph here.</p></div>
-          <button className="primary" onClick={() => navigate("signup")}>Create your profile →</button>
-        </section>
-      )}
       <div className="experiences" id="experiences">
         <button className="experience-card" onClick={() => navigate("maths")}><span className="card-icon purple">∂</span><span><small>MATHEMATICS LAB</small><h3>Differentiation Academy</h3><p>Differentiate functions and explore their slopes.</p></span><span className="experience-link">Open lab →</span></button>
         <button className="experience-card" onClick={() => navigate("graph")}><span className="card-icon cyan">⌁</span><span><small>GRAPH STUDIO</small><h3>Visualise Every Function</h3><p>Plot curves, derivatives and 3D surfaces.</p></span><span className="experience-link">Open studio →</span></button>
@@ -1172,7 +1109,13 @@ function Dashboard({ student, navigate, logout, activityWarning }: {
   },[dailyXp]);
 
   const weeklyTotal=weeklyBars.reduce((total,day)=>total+day.points,0);
-  const highestDay=Math.max(0,...weeklyBars.map(day=>day.points));
+  let cumulativeXp=0;
+  const progressPoints=weeklyBars.map((day,index)=>{
+    cumulativeXp+=day.points;
+    return {...day,cumulativeXp,x:32+index*89,y:160-(cumulativeXp/Math.max(10,weeklyTotal))*120};
+  });
+  const progressLine=progressPoints.map(point=>`${point.x},${point.y}`).join(" ");
+  const progressArea=progressPoints.length?`32,160 ${progressLine} 566,160`:"";
   const currentLevelXp=student.xp%250;
   const levelProgress=Math.floor(currentLevelXp/250*100);
   const xpToNextLevel=250-currentLevelXp;
@@ -1224,11 +1167,18 @@ function Dashboard({ student, navigate, logout, activityWarning }: {
           </section>
 
           <section className="system-card activity-card">
-            <div className="system-card-heading"><div><small>LEARNING HABITS · LAST 7 DAYS</small><h2>Weekly XP</h2></div><strong className="weekly-total">+{weeklyTotal} <small>XP</small></strong></div>
-            <div className="daily-xp-chart" role="img" aria-label={`XP earned over the last 7 days: ${weeklyTotal} XP`}>
-              {weeklyBars.map(day=><div className="daily-xp-day" key={day.date} title={`${day.date}: ${day.points} XP`}><span>{day.points||"·"}</span><div className="daily-xp-track"><i style={{height:`${highestDay?Math.max(8,day.points/highestDay*100):5}%`}}/></div><small>{day.label}</small></div>)}
+            <div className="system-card-heading"><div><small>YOUR LEARNING PROGRESS · LAST 7 DAYS</small><h2>XP Progress</h2></div><strong className="weekly-total">+{weeklyTotal} <small>XP</small></strong></div>
+            <div className="dashboard-progress-plot">
+              <svg viewBox="0 0 600 190" role="img" aria-label={`Cumulative XP progress over the last 7 days: ${weeklyTotal} XP`}>
+                <defs><linearGradient id="dashboard-progress-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--cyan)" stopOpacity=".3"/><stop offset="100%" stopColor="var(--cyan)" stopOpacity="0"/></linearGradient></defs>
+                {[40,100,160].map(y=><line key={y} x1="32" x2="566" y1={y} y2={y} className="dashboard-progress-gridline"/> )}
+                {progressPoints.length>0&&<polygon points={progressArea} fill="url(#dashboard-progress-fill)"/>}
+                {progressPoints.length>0&&<polyline points={progressLine} className="dashboard-progress-line"/>}
+                {progressPoints.map(point=><g key={point.date}><title>{point.date}: {point.cumulativeXp} cumulative XP (+{point.points} XP)</title><circle cx={point.x} cy={point.y} r="4" className="dashboard-progress-point"/></g>)}
+              </svg>
+              <div className="dashboard-progress-labels">{progressPoints.map(point=><span key={point.date}>{point.label}</span>)}</div>
             </div>
-            {weeklyTotal===0&&<p className="chart-empty">Earn XP from a lesson or game to build your activity chart.</p>}
+            {weeklyTotal===0&&<p className="chart-empty">Earn XP from a lesson or game to build your progress graph.</p>}
             <div className="streak-week" aria-label={`${activeStreakDays} active days in current streak`}>
               {weeklyBars.map((day,index)=><span key={`streak-${day.date}`} className={index>=7-activeStreakDays?"active":""} title={`${day.label}${index>=7-activeStreakDays?" · current streak":""}`}>{day.label.slice(0,1)}</span>)}
               <b>{student.streak}-day streak</b>
