@@ -74,6 +74,47 @@ const challenge = [
   ["Expert", "Differentiate e^(2x).", "2*e^(2*x)"],
 ];
 
+type DailyChallengeQuestion = { tier: string; prompt: string; answer: string; hint: string };
+const challengeLevelNames = ["Basic", "Intermediate", "Advanced"] as const;
+const dailyChallengeLevels: DailyChallengeQuestion[][] = [
+  [
+    { tier: "BASIC · POWER RULE", prompt: "What is the derivative of x?", answer: "1", hint: "The derivative of x is 1." },
+    { tier: "BASIC · CONSTANTS", prompt: "Differentiate f(x) = 5.", answer: "0", hint: "A constant does not change as x changes." },
+    { tier: "BASIC · POWER RULE", prompt: "Differentiate x².", answer: "2*x", hint: "Bring the exponent down, then subtract 1 from it." },
+    { tier: "BASIC · POWER RULE", prompt: "Differentiate 3x³.", answer: "9*x^2", hint: "Multiply the coefficient by the exponent." },
+    { tier: "BASIC · POWER RULE", prompt: "Differentiate x⁴.", answer: "4*x^3", hint: "Use d/dx(xⁿ) = n·xⁿ⁻¹." },
+    { tier: "BASIC · CONSTANT MULTIPLE", prompt: "Differentiate 5x².", answer: "10*x", hint: "Keep the 5, then apply the power rule to x²." },
+    { tier: "BASIC · SUM RULE", prompt: "Differentiate 2x³ + 3x.", answer: "6*x^2+3", hint: "Differentiate each term separately." },
+    { tier: "BASIC · LINEAR FUNCTIONS", prompt: "Differentiate 7x - 4.", answer: "7", hint: "The slope of ax + b is a." },
+    { tier: "BASIC · SUM RULE", prompt: "Differentiate 4x² - 3x + 1.", answer: "8*x-3", hint: "Differentiate each term; the constant becomes zero." },
+    { tier: "BASIC · POWER RULE", prompt: "Differentiate 6x⁵.", answer: "30*x^4", hint: "Multiply 6 by 5 and lower the exponent by one." },
+  ],
+  [
+    { tier: "INTERMEDIATE · TRIGONOMETRY", prompt: "Differentiate sin(x).", answer: "cos(x)", hint: "The derivative of sine is cosine." },
+    { tier: "INTERMEDIATE · TRIGONOMETRY", prompt: "Differentiate cos(x).", answer: "-sin(x)", hint: "The derivative of cosine is negative sine." },
+    { tier: "INTERMEDIATE · EXPONENTIALS", prompt: "Differentiate eˣ.", answer: "e^x", hint: "The natural exponential is its own derivative." },
+    { tier: "INTERMEDIATE · LOGARITHMS", prompt: "Differentiate ln(x).", answer: "1/x", hint: "The derivative of ln(x) is 1/x." },
+    { tier: "INTERMEDIATE · PRODUCT RULE", prompt: "Differentiate x² sin(x).", answer: "2*x*sin(x)+x^2*cos(x)", hint: "Use (uv)' = u'v + uv'." },
+    { tier: "INTERMEDIATE · SIMPLIFY FIRST", prompt: "Differentiate (x² + 1) / x.", answer: "1-1/x^2", hint: "Rewrite it as x + 1/x before differentiating." },
+    { tier: "INTERMEDIATE · PRODUCT RULE", prompt: "Differentiate (x + 1)(x - 2).", answer: "2*x-1", hint: "Expand first, or use the product rule." },
+    { tier: "INTERMEDIATE · NEGATIVE POWERS", prompt: "Differentiate 1/x².", answer: "-2/x^3", hint: "Rewrite 1/x² as x⁻²." },
+    { tier: "INTERMEDIATE · ROOTS", prompt: "Differentiate √x.", answer: "1/(2*sqrt(x))", hint: "Rewrite √x as x^(1/2), then use the power rule." },
+    { tier: "INTERMEDIATE · COMBINED RULES", prompt: "Differentiate 2x⁴ - 3x² + 5x.", answer: "8*x^3-6*x+5", hint: "Apply the power rule term by term." },
+  ],
+  [
+    { tier: "ADVANCED · CHAIN RULE", prompt: "Differentiate (x² + 1)³.", answer: "6*x*(x^2+1)^2", hint: "Differentiate the outside power, then multiply by the derivative of x² + 1." },
+    { tier: "ADVANCED · CHAIN RULE", prompt: "Differentiate sin(x²).", answer: "2*x*cos(x^2)", hint: "The chain rule adds the derivative of the inside, x²." },
+    { tier: "ADVANCED · CHAIN RULE", prompt: "Differentiate e^(2x).", answer: "2*e^(2*x)", hint: "Differentiate eᵘ as eᵘ·u′." },
+    { tier: "ADVANCED · CHAIN RULE", prompt: "Differentiate ln(3x + 1).", answer: "3/(3*x+1)", hint: "For ln(u), the derivative is u′/u." },
+    { tier: "ADVANCED · PRODUCT RULE", prompt: "Differentiate x²eˣ.", answer: "e^x*(x^2+2*x)", hint: "Use the product rule; eˣ stays eˣ when differentiated." },
+    { tier: "ADVANCED · QUOTIENT RULE", prompt: "Differentiate (x² + 1) / (x - 1).", answer: "(x^2-2*x-1)/(x-1)^2", hint: "Use (u/v)' = (u'v - uv') / v²." },
+    { tier: "ADVANCED · CHAIN RULE", prompt: "Differentiate cos(x² + 1).", answer: "-2*x*sin(x^2+1)", hint: "Differentiate cosine, then multiply by the derivative of x² + 1." },
+    { tier: "ADVANCED · CHAIN RULE", prompt: "Differentiate (3x² - 2)⁴.", answer: "24*x*(3*x^2-2)^3", hint: "The outside derivative contributes 4(3x² - 2)³; the inside derivative is 6x." },
+    { tier: "ADVANCED · PRODUCT RULE", prompt: "Differentiate x ln(x).", answer: "ln(x)+1", hint: "Use the product rule on x and ln(x)." },
+    { tier: "ADVANCED · CHAIN RULE", prompt: "Differentiate √(2x + 5).", answer: "1/sqrt(2*x+5)", hint: "Rewrite as (2x + 5)^(1/2) and apply the chain rule." },
+  ],
+];
+
 function cleanExpression(raw: string) {
   return raw.trim().replace(/^y\s*=\s*/i, "").replace(/^f\s*\(\s*x\s*\)\s*=\s*/i, "");
 }
@@ -473,49 +514,123 @@ function evaluateNumberWithParameters(expression:string,x:number,a:number,b:numb
 
 type GameId = "boss" | "detective" | "slope" | "missing" | "chain";
 type GameQuestion = { prompt:string; answer:string; hint:string; explanation:string; aliases?:string[]; mode?:"math"|"text" };
+type GameCatalogEntry = { title:string; icon:string; description:string; levels:[GameQuestion[],GameQuestion[],GameQuestion[]] };
+const gameOrder:GameId[]=["boss","detective","slope","missing","chain"];
 
-const gameCatalog:Record<GameId,{title:string;icon:string;description:string;questions:GameQuestion[]}> = {
+const gameCatalog:Record<GameId,GameCatalogEntry> = {
   boss:{
-    title:"Derivative Dragon",icon:"🐉",description:"Land four correct derivatives to defeat the dragon.",
-    questions:[
+    title:"Derivative Dragon",icon:"🐉",description:"Clear three increasingly difficult levels to defeat the dragon.",
+    levels:[
+      [
       {prompt:"The dragon launches x² at you. What is its derivative?",answer:"2*x",hint:"Bring the exponent down, then reduce it by one.",explanation:"d/dx(x²) = 2x."},
       {prompt:"A constant 7 is flying toward you. What is its derivative?",answer:"0",hint:"What is the rate of change of a constant?",explanation:"Constants do not change, so their derivative is zero."},
       {prompt:"Find the derivative of sin(x).",answer:"cos(x)",hint:"Recall the standard derivative of sine.",explanation:"d/dx(sin(x)) = cos(x)."},
       {prompt:"Find the derivative of eˣ.",answer:"e^x",hint:"The exponential eˣ is its own derivative.",explanation:"d/dx(eˣ) = eˣ."},
+      ],
+      [
+        {prompt:"The dragon sends 2x³ - 4x. Differentiate it.",answer:"6*x^2-4",hint:"Differentiate each term with the power rule.",explanation:"The derivative of 2x³ is 6x² and the derivative of -4x is -4."},
+        {prompt:"Differentiate x² sin(x).",answer:"2*x*sin(x)+x^2*cos(x)",hint:"Use the product rule: u′v + uv′.",explanation:"Differentiate x² and sin(x) separately, then combine with the product rule."},
+        {prompt:"Differentiate (x² + 1)².",answer:"4*x*(x^2+1)",hint:"Use the chain rule on the outer square and inner x² + 1.",explanation:"2(x² + 1)·2x = 4x(x² + 1)."},
+        {prompt:"Differentiate 1/x.",answer:"-1/x^2",hint:"Rewrite 1/x as x⁻¹.",explanation:"The power rule gives -x⁻²."},
+        {prompt:"Differentiate cos(x).",answer:"-sin(x)",hint:"Cosine differentiates to negative sine.",explanation:"d/dx(cos(x)) = -sin(x)."},
+      ],
+      [
+        {prompt:"Differentiate x²eˣ.",answer:"e^x*(x^2+2*x)",hint:"Use the product rule; eˣ is its own derivative.",explanation:"2xeˣ + x²eˣ = eˣ(x² + 2x)."},
+        {prompt:"Differentiate (x³ - 2x)⁵.",answer:"5*(x^3-2*x)^4*(3*x^2-2)",hint:"Differentiate the fifth power, then multiply by the derivative of x³ - 2x.",explanation:"The chain rule gives 5(x³ - 2x)⁴(3x² - 2)."},
+        {prompt:"Differentiate ln(sin(x)).",answer:"cos(x)/sin(x)",hint:"For ln(u), use u′/u.",explanation:"The derivative is cos(x)/sin(x), also written cot(x)."},
+        {prompt:"Differentiate cos(x² + 1).",answer:"-2*x*sin(x^2+1)",hint:"Differentiate cosine, then multiply by the inner derivative 2x.",explanation:"The chain rule gives -sin(x² + 1)·2x."},
+        {prompt:"Differentiate (x² + 1)/(x - 1).",answer:"(x^2-2*x-1)/(x-1)^2",hint:"Apply the quotient rule, keeping the denominator squared.",explanation:"The quotient-rule numerator simplifies to x² - 2x - 1."},
+      ],
     ],
   },
   detective:{
     title:"Graph Detective",icon:"🔎",description:"Read the clues and identify what a graph is telling you.",
-    questions:[
+    levels:[
+      [
       {prompt:"A curve has a minimum at x = 2. What is its slope there?",answer:"0",hint:"At a smooth turning point, the tangent is horizontal.",explanation:"The tangent at a smooth minimum is horizontal, so f′(2) = 0."},
       {prompt:"A graph is rising as x increases. What is true about its derivative?",answer:"positive",aliases:["greater than zero","above zero","+"],mode:"text",hint:"A rising curve has an upward slope.",explanation:"A positive derivative means the function is increasing."},
       {prompt:"Which shape matches y = x²?",answer:"upward parabola",aliases:["parabola","u-shaped","opens upward"],mode:"text",hint:"It is U-shaped and has its lowest point at the origin.",explanation:"The positive x² coefficient makes the parabola open upward."},
+      ],
+      [
+        {prompt:"If f′(x) > 0 on an interval, what is f doing there?",answer:"increasing",aliases:["rising","going up"],mode:"text",hint:"A positive derivative means the tangent slopes upward.",explanation:"A positive derivative means the function is increasing."},
+        {prompt:"If f″(x) < 0 near a point, which way does the graph curve?",answer:"concave down",aliases:["downward concave","curves downward"],mode:"text",hint:"Negative second derivative means the slope is decreasing.",explanation:"A negative second derivative indicates concave-down curvature."},
+        {prompt:"A smooth local maximum occurs at x = a. What is f′(a)?",answer:"0",hint:"At a smooth maximum, the tangent is horizontal.",explanation:"The first derivative is zero at a smooth local maximum."},
+        {prompt:"If f′(x) = 2x, where is the function decreasing?",answer:"x<0",aliases:["negative x","x is less than zero"],mode:"text",hint:"Find where 2x is negative.",explanation:"2x < 0 when x < 0, so f decreases there."},
+      ],
+      [
+        {prompt:"If f′(x) = (x - 1)(x + 2), on which intervals is f increasing?",answer:"x<-2 or x>1",aliases:["x<-2 and x>1","(-infinity,-2) and (1,infinity)","outside -2 and 1"],mode:"text",hint:"The product is positive when both factors have the same sign.",explanation:"The derivative is positive for x < -2 and for x > 1."},
+        {prompt:"If f″(x) = 6x, where is the possible inflection point?",answer:"0",aliases:["x=0"],hint:"A possible inflection occurs where the second derivative changes sign.",explanation:"6x changes sign at x = 0."},
+        {prompt:"The derivative changes from positive to negative at a smooth stationary point. What type of point is it?",answer:"local maximum",aliases:["maximum","relative maximum"],mode:"text",hint:"The function rises before the point and falls after it.",explanation:"A positive-to-negative derivative change identifies a local maximum."},
+        {prompt:"If f′(x) < 0 everywhere on an interval, what does the graph do?",answer:"decreases",aliases:["is decreasing","falls"],mode:"text",hint:"A negative derivative means the tangent slopes downward.",explanation:"The function decreases wherever its derivative is negative."},
+      ],
     ],
   },
   slope:{
     title:"Slope Master",icon:"📐",description:"Differentiate each function and find the slope at the given point.",
-    questions:[
+    levels:[
+      [
       {prompt:"What is the slope of y = 3x + 2 at x = 5?",answer:"3",hint:"A straight line y = mx + b has slope m.",explanation:"The derivative of 3x + 2 is 3 everywhere."},
       {prompt:"What is the slope of y = x² at x = 4?",answer:"8",hint:"Differentiate x², then substitute x = 4.",explanation:"y′ = 2x, so y′(4) = 8."},
       {prompt:"What is the slope of y = sin(x) at x = 0?",answer:"1",hint:"Differentiate sine, then evaluate cos(0).",explanation:"y′ = cos(x), and cos(0) = 1."},
+      ],
+      [
+        {prompt:"What is the slope of y = x³ - 2x at x = 2?",answer:"10",hint:"Differentiate to get 3x² - 2, then substitute 2.",explanation:"3(2²) - 2 = 10."},
+        {prompt:"What is the slope of y = ln(x) at x = e?",answer:"1/e",hint:"The derivative is 1/x.",explanation:"y′(e) = 1/e."},
+        {prompt:"What is the slope of y = (x + 1)/(x - 1) at x = 2?",answer:"-2",hint:"Use the quotient rule and then substitute x = 2.",explanation:"The derivative is -2/(x - 1)², which equals -2 at x = 2."},
+        {prompt:"What is the slope of y = cos(x) at x = 0?",answer:"0",hint:"Differentiate cosine, then evaluate -sin(0).",explanation:"The slope is -sin(0) = 0."},
+      ],
+      [
+        {prompt:"What is the slope of y = (x² + 1)³ at x = 1?",answer:"24",hint:"The derivative is 6x(x² + 1)².",explanation:"6·1·(1 + 1)² = 24."},
+        {prompt:"What is the slope of y = e^(2x) at x = 0?",answer:"2",hint:"Use the chain rule: the derivative is 2e^(2x).",explanation:"2e⁰ = 2."},
+        {prompt:"What is the slope of y = sin(x²) at x = √(π/2)?",answer:"0",hint:"The derivative is 2x cos(x²); here x² = π/2.",explanation:"cos(π/2) = 0, so the slope is zero."},
+        {prompt:"What is the slope of y = x² ln(x) at x = 1?",answer:"1",hint:"Use the product rule, then substitute x = 1.",explanation:"y′ = 2x ln(x) + x, so y′(1) = 1."},
+      ],
     ],
   },
   missing:{
     title:"Missing Function",icon:"🧩",description:"Work backwards from a derivative to find one possible original function.",
-    questions:[
+    levels:[
+      [
       {prompt:"If f′(x) = 2x, what is one possible f(x)?",answer:"x^2",hint:"Reverse the power rule: increase the power and divide by it.",explanation:"The derivative of x² is 2x. Any added constant would also work."},
       {prompt:"If f′(x) = cos(x), what is one possible f(x)?",answer:"sin(x)",hint:"Which function has derivative cos(x)?",explanation:"The derivative of sin(x) is cos(x)."},
       {prompt:"If f′(x) = 3, what is one possible f(x)?",answer:"3*x",hint:"What function has a constant slope of 3?",explanation:"The derivative of 3x is 3."},
+      ],
+      [
+        {prompt:"If f′(x) = 6x² - 4, what is one possible f(x)?",answer:"2*x^3-4*x",hint:"Integrate each power term, increasing its exponent and dividing by the new exponent.",explanation:"The derivative of 2x³ - 4x is 6x² - 4."},
+        {prompt:"If f′(x) = 2x + 3, what is one possible f(x)?",answer:"x^2+3*x",hint:"Find an antiderivative of each term separately.",explanation:"The derivative of x² + 3x is 2x + 3."},
+        {prompt:"If f′(x) = eˣ + 1/x, what is one possible f(x)?",answer:"e^x+ln(x)",hint:"Integrate eˣ and 1/x separately.",explanation:"An antiderivative is eˣ + ln(x)."},
+        {prompt:"If f′(x) = cos(x) - sin(x), what is one possible f(x)?",answer:"sin(x)+cos(x)",hint:"Remember that the derivative of cos(x) is -sin(x).",explanation:"The derivative of sin(x) + cos(x) is cos(x) - sin(x)."},
+      ],
+      [
+        {prompt:"If f′(x) = 4x(2x² + 1)³, what is one possible f(x)?",answer:"(2*x^2+1)^4/4",hint:"Look for an inside function whose derivative is 4x.",explanation:"The derivative of (2x² + 1)⁴/4 is 4x(2x² + 1)³."},
+        {prompt:"If f′(x) = 2x e^(x²), what is one possible f(x)?",answer:"e^(x^2)",hint:"The inside x² has derivative 2x.",explanation:"The chain rule gives d/dx(e^(x²)) = 2x e^(x²)."},
+        {prompt:"If f′(x) = ln(x) + 1, what is one possible f(x)?",answer:"x*ln(x)",hint:"Try differentiating x ln(x) with the product rule.",explanation:"The derivative of x ln(x) is ln(x) + 1."},
+        {prompt:"If f′(x) = (x² - 1)/x², what is one possible f(x)?",answer:"x+1/x",hint:"Rewrite the derivative as 1 - 1/x².",explanation:"The derivative of x + 1/x is 1 - 1/x²."},
+      ],
     ],
   },
   chain:{
     title:"Chain Reaction",icon:"⛓️",description:"Unwrap nested functions and keep every chain-rule factor.",
-    questions:[
+    levels:[
+      [
       {prompt:"Differentiate (3x + 1)⁴.",answer:"12*(3*x+1)^3",hint:"Keep the outside power, then multiply by the derivative of 3x + 1.",explanation:"The outer derivative is 4(3x+1)³; multiplying by the inner derivative 3 gives 12(3x+1)³."},
       {prompt:"Differentiate sin(2x).",answer:"2*cos(2*x)",hint:"Differentiate sine, then multiply by the derivative of 2x.",explanation:"The chain rule gives cos(2x)·2."},
       {prompt:"Differentiate √(x² + 1).",answer:"x/sqrt(x^2+1)",hint:"Rewrite the square root as (x² + 1)^(1/2), then use the chain rule.",explanation:"The derivative is ½(x²+1)^(-1/2)·2x = x/√(x²+1)."},
       {prompt:"Differentiate e^(x²).",answer:"2*x*e^(x^2)",hint:"The derivative of e^u is e^u·u′. Here u = x².",explanation:"The chain rule gives e^(x²)·2x."},
       {prompt:"Differentiate ln(2x + 1).",answer:"2/(2*x+1)",hint:"The derivative of ln(u) is u′/u.",explanation:"With u = 2x + 1, the derivative is 2/(2x+1)."},
+      ],
+      [
+        {prompt:"Differentiate (2x² + 3)⁵.",answer:"20*x*(2*x^2+3)^4",hint:"Differentiate the outer fifth power and multiply by 4x.",explanation:"The chain rule gives 5(2x² + 3)⁴·4x."},
+        {prompt:"Differentiate cos(3x²).",answer:"-6*x*sin(3*x^2)",hint:"The derivative of cos(u) is -sin(u)·u′.",explanation:"u = 3x² has derivative 6x, so the result is -6x sin(3x²)."},
+        {prompt:"Differentiate ln(x² + 4).",answer:"2*x/(x^2+4)",hint:"For ln(u), divide u′ by u.",explanation:"The result is 2x/(x² + 4)."},
+        {prompt:"Differentiate √(5x + 1).",answer:"5/(2*sqrt(5*x+1))",hint:"Use the power rule for the square root and multiply by 5.",explanation:"The chain rule gives 5/(2√(5x + 1))."},
+      ],
+      [
+        {prompt:"Differentiate sin((x² + 1)³).",answer:"6*x*(x^2+1)^2*cos((x^2+1)^3)",hint:"There are nested functions: sine, a cube, and x² + 1.",explanation:"Multiply cos((x² + 1)³) by 3(x² + 1)² and then by 2x."},
+        {prompt:"Differentiate e^(sin(2x)).",answer:"2*e^(sin(2*x))*cos(2*x)",hint:"Differentiate the exponential, then sin(2x), then 2x.",explanation:"The nested chain gives e^(sin(2x))·cos(2x)·2."},
+        {prompt:"Differentiate ln(√(1 + x⁴)).",answer:"2*x^3/(1+x^4)",hint:"Rewrite ln(√u) as ½ ln(u).",explanation:"½·4x³/(1 + x⁴) = 2x³/(1 + x⁴)."},
+        {prompt:"Differentiate (2x + 1)⁴(x² + 1).",answer:"8*(2*x+1)^3*(x^2+1)+2*x*(2*x+1)^4",hint:"Use the product rule; the first factor also needs the chain rule.",explanation:"Differentiate each factor in turn, then add the two products."},
+      ],
     ],
   },
 };
@@ -523,17 +638,37 @@ const gameCatalog:Record<GameId,{title:string;icon:string;description:string;que
 function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }) {
   const [game,setGame]=useState<GameId>("boss");
   const [scores,setScores]=useState<Record<GameId,number>>({boss:0,detective:0,slope:0,missing:0,chain:0});
+  const [level,setLevel]=useState(1);
+  const [unlockedLevels,setUnlockedLevels]=useState<Record<GameId,number>>({boss:1,detective:1,slope:1,missing:1,chain:1});
   const [round,setRound]=useState(0);
   const [answer,setAnswer]=useState("");
   const [feedback,setFeedback]=useState("");
+  const [progressNotice,setProgressNotice]=useState("");
   const [showHint,setShowHint]=useState(false);
   const [cleared,setCleared]=useState<Set<string>>(new Set());
   const current=gameCatalog[game];
-  const gameOrder=Object.keys(gameCatalog) as GameId[];
-  const question=current.questions[round];
-  const complete=round===current.questions.length;
+  const questions=current.levels[level-1]??current.levels[0];
+  const question=questions[Math.min(round,questions.length-1)];
+  const complete=round===questions.length;
 
   useEffect(()=>{
+    try {
+      const savedLevels=localStorage.getItem("pithon-games-unlocked-levels");
+      if(savedLevels){
+        const parsed:unknown=JSON.parse(savedLevels);
+        if(typeof parsed!=="object"||parsed===null||Array.isArray(parsed))throw new Error("Saved game levels have an unexpected format.");
+        const values=parsed as Record<string,unknown>;
+        const next:Record<GameId,number>={boss:1,detective:1,slope:1,missing:1,chain:1};
+        for(const id of gameOrder){
+          const value=values[id];
+          if(value!==undefined){
+            if(typeof value!=="number"||!Number.isInteger(value)||value<1||value>3)throw new Error("Saved game levels contain an invalid level.");
+            next[id]=value;
+          }
+        }
+        setUnlockedLevels(next);
+      }
+    } catch {setProgressNotice("Saved game levels could not be loaded; Level 1 remains available.");}
     if(!signedIn)return;
     try {
       const saved=JSON.parse(localStorage.getItem("pithon-games-cleared")||"[]");
@@ -543,7 +678,11 @@ function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }
   },[signedIn]);
 
   function choose(next:GameId){
-    setGame(next);setRound(0);setAnswer("");setFeedback("");setShowHint(false);
+    setGame(next);setLevel(1);setRound(0);setAnswer("");setFeedback("");setProgressNotice("");setShowHint(false);
+  }
+  function chooseLevel(next:number){
+    if(next>unlockedLevels[game])return;
+    setLevel(next);setRound(0);setAnswer("");setFeedback("");setShowHint(false);
   }
   function check(value=answer){
     if(complete||feedback.startsWith("Correct"))return;
@@ -556,7 +695,7 @@ function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }
       catch { correct=false; }
     }
     if(!correct){setFeedback("Not quite yet. Try the hint, then check your answer again.");return;}
-    const key=`${game}:${round}`;
+    const key=level===1?`${game}:${round}`:`${game}:level-${level}:${round}`;
     if(signedIn&&!cleared.has(key)){
       const next=new Set(cleared);next.add(key);setCleared(next);
       localStorage.setItem("pithon-games-cleared",JSON.stringify([...next]));
@@ -566,8 +705,14 @@ function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }
     setFeedback(`Correct! ${question.explanation}${signedIn&&!cleared.has(key)?" · +15 XP":""}`);
   }
   function advance(){
-    if(round+1<current.questions.length){setRound(value=>value+1);setAnswer("");setFeedback("");setShowHint(false);}
-    else {setRound(current.questions.length);setAnswer("");setFeedback("");}
+    if(round+1<questions.length){setRound(value=>value+1);setAnswer("");setFeedback("");setShowHint(false);return;}
+    setRound(questions.length);setAnswer("");setFeedback("");setShowHint(false);
+    if(level<current.levels.length&&unlockedLevels[game]<level+1){
+      const next={...unlockedLevels,[game]:level+1};
+      setUnlockedLevels(next);
+      try {localStorage.setItem("pithon-games-unlocked-levels",JSON.stringify(next));}
+      catch {setProgressNotice(`Level ${level+1} is unlocked for this visit but could not be saved in this browser.`);}
+    }
   }
   function restart(){
     setRound(0);setAnswer("");setFeedback("");setShowHint(false);
@@ -580,17 +725,25 @@ function Games({ award, signedIn }: { award:(n:number)=>void; signedIn:boolean }
         {gameOrder.map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}>{gameCatalog[id].icon} <span>{id==="boss"?"Boss Battle":gameCatalog[id].title}</span></button>)}
       </aside>
       <div className="content module-page game-hall">
-        <header className="module-header"><div><div className="eyebrow">MATHS GAME HALL · {signedIn?"XP SAVED ON THIS BROWSER":"PLAY AS A GUEST"}</div><h1>{complete?"Round complete":current.title}</h1><p className="game-intro">{current.description}</p></div><div className="game-score"><strong>{scores[game]}</strong><span>POINTS</span></div></header>
-        <div className="game-picker">{gameOrder.map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}><span>{gameCatalog[id].icon}</span><b>{id==="boss"?"Boss Battle":gameCatalog[id].title}</b><small>{gameCatalog[id].questions.length} challenges</small></button>)}</div>
+        <header className="module-header"><div><div className="eyebrow">MATHS GAME HALL · {signedIn?"XP SAVED ON THIS BROWSER":"PLAY AS A GUEST"}</div><h1>{complete?`Level ${level} complete`:current.title}</h1><p className="game-intro">{current.description}</p></div><div className="game-score"><strong>{scores[game]}</strong><span>POINTS</span></div></header>
+        <div className="game-picker">{gameOrder.map(id=><button key={id} className={game===id?"selected":""} onClick={()=>choose(id)}><span>{gameCatalog[id].icon}</span><b>{id==="boss"?"Boss Battle":gameCatalog[id].title}</b><small>{gameCatalog[id].levels.reduce((total,items)=>total+items.length,0)} challenges · {unlockedLevels[id]}/3 levels</small></button>)}</div>
+        <div className="game-level-picker" aria-label={`${current.title} levels`}>
+          {current.levels.map((_,index)=>{
+            const next=index+1;
+            const locked=next>unlockedLevels[game];
+            return <button key={next} className={level===next?"selected":""} onClick={()=>chooseLevel(next)} disabled={locked} aria-pressed={level===next}>{locked?"🔒":`LEVEL ${next}`}<small>{["Basics","Intermediate","Advanced"][index]}{locked?" · Clear previous level":""}</small></button>;
+          })}
+        </div>
+        {progressNotice&&<p className="form-error" role="status">{progressNotice}</p>}
         <div className={`game-stage ${game==="boss"?"dragon-stage":""}`}>
           <section className="game-character">
             <div className={`game-character-art ${complete?"victory":""}`}>{complete?"🏆":current.icon}</div>
-            <div className="game-character-title">{complete?"Nice work!":current.title}</div>
-            <p>{complete?"You cleared every question in this round.":"Solve the challenge to move the story forward."}</p>
-            {game==="boss"&&<><div className="health"><i style={{width:`${complete?0:Math.max(8,100-round/current.questions.length*100)}%`}}/></div><small>{complete?"DRAGON DEFEATED":`${current.questions.length-round} hits to go`}</small></>}
+            <div className="game-character-title">{complete?(level===current.levels.length?"All levels cleared!":"Level unlocked!"):`${current.title} · Level ${level}`}</div>
+            <p>{complete?(level===current.levels.length?"You mastered every difficulty in this game.":`You cleared the ${["Basic","Intermediate","Advanced"][level-1]} level. The next level is ready.`):"Solve each challenge to unlock the next level."}</p>
+            {game==="boss"&&<><div className="health"><i style={{width:`${complete?0:Math.max(8,100-round/questions.length*100)}%`}}/></div><small>{complete?"LEVEL CLEARED":`${questions.length-round} challenges left`}</small></>}
           </section>
           <section className="game-question-card">
-            {!complete?<><div className="game-question-meta"><span>CHALLENGE {round+1} / {current.questions.length}</span><span>{scores[game]} POINTS</span></div><div className="challenge-progress"><i style={{width:`${round/current.questions.length*100}%`}}/></div><h2>{question.prompt}</h2><label className="game-answer-label" htmlFor="game-answer">Your answer</label><input id="game-answer" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&check()} placeholder="Type an answer, e.g. 2*x" disabled={feedback.startsWith("Correct")}/><div className="game-actions"><button className="secondary" onClick={()=>setShowHint(value=>!value)}>{showHint?"Hide hint":"Get a hint"}</button><button className="primary" onClick={()=>check()} disabled={feedback.startsWith("Correct")}>Check answer</button></div>{showHint&&<div className="game-hint"><b>HINT</b><p>{question.hint}</p></div>}{feedback&&<div className={`feedback ${feedback.startsWith("Correct")?"correct":""}`} role="status">{feedback}</div>}{feedback.startsWith("Correct")&&<button className="primary next-game-question" onClick={advance}>{round+1===current.questions.length?"Finish round":"Next challenge"} →</button>}</>:<div className="game-complete"><div className="eyebrow">ROUND COMPLETE</div><h2>{current.title} cleared!</h2><p>You earned {scores[game]} points. Try another game or play this round again.</p><div className="answer-actions"><button className="secondary" onClick={restart}>Play again</button><button className="primary" onClick={()=>choose(gameOrder[(gameOrder.indexOf(game)+1)%gameOrder.length])}>Try another game →</button></div></div>}
+            {!complete?<><div className="game-question-meta"><span>LEVEL {level} · CHALLENGE {round+1} / {questions.length}</span><span>{scores[game]} POINTS</span></div><div className="challenge-progress"><i style={{width:`${round/questions.length*100}%`}}/></div><h2>{question.prompt}</h2><label className="game-answer-label" htmlFor="game-answer">Your answer</label><input id="game-answer" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&check()} placeholder="Type an answer, e.g. 2*x" disabled={feedback.startsWith("Correct")}/><div className="game-actions"><button className="secondary" onClick={()=>setShowHint(value=>!value)}>{showHint?"Hide hint":"Get a hint"}</button><button className="primary" onClick={()=>check()} disabled={feedback.startsWith("Correct")}>Check answer</button></div>{showHint&&<div className="game-hint"><b>HINT</b><p>{question.hint}</p></div>}{feedback&&<div className={`feedback ${feedback.startsWith("Correct")?"correct":""}`} role="status">{feedback}</div>}{feedback.startsWith("Correct")&&<button className="primary next-game-question" onClick={advance}>{round+1===questions.length?`Finish Level ${level}`:"Next challenge"} →</button>}</>:<div className="game-complete"><div className="eyebrow">{level===current.levels.length?"ALL LEVELS COMPLETE":`LEVEL ${level} COMPLETE`}</div><h2>{current.title} cleared!</h2><p>You earned {scores[game]} points in this visit.{level<current.levels.length?" The next difficulty level is now unlocked.":""}</p><div className="answer-actions"><button className="secondary" onClick={restart}>Replay Level {level}</button>{level<current.levels.length&&<button className="primary" onClick={()=>chooseLevel(level+1)}>Start Level {level+1} →</button>}<button className="secondary" onClick={()=>choose(gameOrder[(gameOrder.indexOf(game)+1)%gameOrder.length])}>Try another game</button></div></div>}
           </section>
         </div>
       </div>
@@ -1253,7 +1406,36 @@ function MathsLab({ award, navigate, signedIn }: { award:(n:number)=>void; navig
   const [original,setOriginal]=useState(""); const [derivative,setDerivative]=useState(""); const [second,setSecond]=useState("");
   const [error,setError]=useState(""); const [x0,setX0]=useState(1); const [range,setRange]=useState(6);
   const [challengeIndex,setChallengeIndex]=useState(0); const [answer,setAnswer]=useState(""); const [feedback,setFeedback]=useState("");
-  const [challengeComplete,setChallengeComplete]=useState(false);
+  const [challengeLevel,setChallengeLevel]=useState(1); const [unlockedChallengeLevel,setUnlockedChallengeLevel]=useState(1);
+  const [challengeComplete,setChallengeComplete]=useState(false); const [dailyHintOpen,setDailyHintOpen]=useState(false);
+  const [challengeProgressNotice,setChallengeProgressNotice]=useState("");
+  const dailyQuestions=dailyChallengeLevels[challengeLevel-1]??dailyChallengeLevels[0];
+  const currentDailyQuestion=dailyQuestions[challengeIndex]??dailyQuestions[0];
+  useEffect(()=>{
+    try {
+      const saved=localStorage.getItem("pithon-daily-unlocked-level");
+      if(saved===null)return;
+      const level=Number(saved);
+      if(!Number.isInteger(level)||level<1||level>dailyChallengeLevels.length)throw new Error("Saved daily challenge level is invalid.");
+      setUnlockedChallengeLevel(level);
+    } catch {setChallengeProgressNotice("Saved challenge progress could not be loaded; Level 1 remains available.");}
+  },[]);
+  function chooseChallengeLevel(level:number){
+    if(level>unlockedChallengeLevel)return;
+    setChallengeLevel(level);setChallengeIndex(0);setAnswer("");setFeedback("");setChallengeComplete(false);setDailyHintOpen(false);
+  }
+  function advanceChallenge(){
+    if(challengeIndex+1<dailyQuestions.length){
+      setChallengeIndex(index=>index+1);setAnswer("");setFeedback("");setDailyHintOpen(false);return;
+    }
+    setChallengeComplete(true);
+    if(challengeLevel<dailyChallengeLevels.length&&unlockedChallengeLevel<challengeLevel+1){
+      const nextLevel=challengeLevel+1;
+      setUnlockedChallengeLevel(nextLevel);
+      try {localStorage.setItem("pithon-daily-unlocked-level",String(nextLevel));}
+      catch {setChallengeProgressNotice(`Level ${nextLevel} is unlocked for this visit but could not be saved in this browser.`);}
+    }
+  }
   function checkLessonAnswer(){
     try {
       if(equivalentMathExpressions(lessonAnswer,"20*x^3")) {
@@ -1265,22 +1447,20 @@ function MathsLab({ award, navigate, signedIn }: { award:(n:number)=>void; navig
   function solve(){setError("");try{const expr=cleanExpression(input);if(!expr)throw new Error("Enter a function of x.");const parsed=nerdamer(expr).toString();const diff=nerdamer.diff(expr,"x").toString();const diff2=nerdamer.diff(diff,"x").toString();setOriginal(parsed);setDerivative(nerdamer(diff).toString());setSecond(nerdamer(diff2).toString());}catch(e:any){setError(e?.message||"Check the expression syntax.");}}
   const traces=useMemo(()=>{if(!original||!derivative)return[];const xs:number[]=[];const fs:(number|null)[]=[];const ds:(number|null)[]=[];const tangent:(number|null)[]=[];const y0=evaluateNumber(original,x0);const slope=evaluateNumber(derivative,x0);for(let i=0;i<=300;i++){const x=-range+(2*range*i/300);xs.push(x);fs.push(evaluateNumber(original,x));ds.push(evaluateNumber(derivative,x));tangent.push(y0!==null&&slope!==null?slope*(x-x0)+y0:null);}return[{x:xs,y:fs,type:"scatter",mode:"lines",name:"f(x)",line:{color:"#7c8cff",width:3}},{x:xs,y:ds,type:"scatter",mode:"lines",name:"f′(x)",line:{color:"#22d3ee",width:3}},{x:xs,y:tangent,type:"scatter",mode:"lines",name:"Tangent",line:{color:"#ff9f43",width:2,dash:"dash"}}];},[original,derivative,x0,range]);
   function submitAnswer(){
-    if(challengeComplete)return;
+    if(challengeComplete||feedback.startsWith("Correct"))return;
     try {
-      if(equivalentMathExpressions(answer,challenge[challengeIndex][2])){
+      if(equivalentMathExpressions(answer,currentDailyQuestion.answer)){
         if(signedIn)award(20);
-        if(challengeIndex===challenge.length-1){setChallengeComplete(true);setFeedback(`Challenge complete! You solved all ${challenge.length} differentiation questions.${signedIn?" +20 XP":""}`);return;}
         setFeedback(signedIn?"Correct! +20 XP":"Correct!");
-        setTimeout(()=>{setChallengeIndex(i=>i+1);setAnswer("");setFeedback("");},700);
-      } else setFeedback(`Not quite. Try again — hint: use the ${challengeIndex<4?"power":"appropriate differentiation"} rule.`);
+      } else setFeedback(`Not quite. ${currentDailyQuestion.hint}`);
     } catch {setFeedback("Enter a valid mathematical expression for your derivative.");}
   }
   return (
     <section className="platform-page">
-      <aside className="side-nav compact"><button onClick={()=>navigate("dashboard")}>← <span>Dashboard</span></button><div className="side-label">MATHS CRACKS</div><button className={tab==="lesson"?"selected":""} onClick={()=>setTab("lesson")}>▦ <span>Lessons</span></button><button className={tab==="challenge"?"selected":""} onClick={()=>setTab("challenge")}>◎ <span>Daily 10</span></button><button className={tab==="lab"?"selected":""} onClick={()=>setTab("lab")}>∂ <span>Differentiation Lab</span></button><button onClick={()=>navigate("graph")}>⌁ <span>Graph Academy</span></button></aside>
+      <aside className="side-nav compact"><button onClick={()=>navigate("dashboard")}>← <span>Dashboard</span></button><div className="side-label">MATHS CRACKS</div><button className={tab==="lesson"?"selected":""} onClick={()=>setTab("lesson")}>▦ <span>Lessons</span></button><button className={tab==="challenge"?"selected":""} onClick={()=>setTab("challenge")}>◎ <span>Challenges</span></button><button className={tab==="lab"?"selected":""} onClick={()=>setTab("lab")}>∂ <span>Differentiation Lab</span></button><button onClick={()=>navigate("graph")}>⌁ <span>Graph Academy</span></button></aside>
       <div className="content module-page">
         {tab==="lesson"&&<><header className="module-header"><div><div className="eyebrow">LEVEL 4 · BASIC RULES</div><h1>Power Rule Mastery</h1></div><button className="secondary" onClick={()=>setTab("lab")}>Open Lab</button></header><div className="lesson-layout"><article className="lesson-card"><small>CONCEPT</small><h2>If f(x) = xⁿ, then f′(x) = nxⁿ⁻¹</h2><p>Bring the original exponent down as a multiplier, then reduce the exponent by one.</p><h3>Example</h3><div className="worked">f(x)=x³<br/>f′(x)=3x³⁻¹=<b>3x²</b></div><h3>Try it</h3><p>Find d/dx (5x⁴).</p><div className="answer-row"><input aria-label="Your derivative answer" value={lessonAnswer} onChange={e=>setLessonAnswer(e.target.value)} onKeyDown={e=>e.key==="Enter"&&checkLessonAnswer()} placeholder="Type your answer"/><button className="primary" onClick={checkLessonAnswer}>Check</button></div>{lessonFeedback&&<p className={`lesson-feedback ${lessonFeedback.startsWith("Correct")||lessonFeedback.startsWith("Already")?"correct":"incorrect"}`} role="status">{lessonFeedback}</p>}</article><aside className="lesson-progress"><b>Lesson progress</b><div className="progress-ring">{lessonRewarded?"100%":"0%"}</div><p>Power rule</p><p>Constant multiple</p><p>Sum and difference</p></aside></div></>}
-        {tab==="challenge"&&<><header className="module-header"><div><div className="eyebrow">TODAY'S CHALLENGE</div><h1>10 Differentiation Questions</h1></div><b>{challengeIndex+1} / 10</b></header><div className="challenge-card"><div className="challenge-progress"><i style={{width:`${(challengeIndex+1)*10}%`}}/></div><small>{challenge[challengeIndex][0]} · {challengeIndex+1}</small><h2>{challenge[challengeIndex][1]}</h2><input value={answer} onChange={e=>setAnswer(e.target.value)} placeholder="Enter derivative, e.g. 2*x"/><div className="answer-actions"><button className="secondary" onClick={()=>setFeedback(`Hint: remember the ${challengeIndex<4?"power":"chain"} rule.`)}>Show hint</button><button className="primary" onClick={submitAnswer}>Submit answer</button></div>{feedback&&<div className={feedback.startsWith("Correct")?"feedback correct":"feedback"}>{feedback}</div>}</div></>}
+        {tab==="challenge"&&<><header className="module-header"><div><div className="eyebrow">DAILY DIFFERENTIATION PATH</div><h1>Level {challengeLevel}: {challengeLevelNames[challengeLevel-1]}</h1></div><b>{challengeComplete?"Complete":`Question ${challengeIndex+1} / ${dailyQuestions.length}`}</b></header><div className="challenge-level-picker" aria-label="Daily challenge levels">{challengeLevelNames.map((name,index)=>{const level=index+1;const locked=level>unlockedChallengeLevel;return <button key={name} className={challengeLevel===level?"selected":""} onClick={()=>chooseChallengeLevel(level)} disabled={locked} aria-pressed={challengeLevel===level}>{locked?"🔒":`LEVEL ${level}`}<small>{name}{locked?" · Complete the previous level":""}</small></button>;})}</div>{challengeProgressNotice&&<p className="form-error" role="status">{challengeProgressNotice}</p>}{challengeComplete?<div className="challenge-card challenge-complete"><div className="eyebrow">LEVEL {challengeLevel} CLEARED</div><h2>{challengeLevel<dailyChallengeLevels.length?`${challengeLevelNames[challengeLevel]} level unlocked!`:"You completed every daily challenge level!"}</h2><p>{dailyQuestions.length} problems solved. Keep going to build your calculus skills.</p><div className="answer-actions">{challengeLevel<dailyChallengeLevels.length&&<button className="primary" onClick={()=>chooseChallengeLevel(challengeLevel+1)}>Start {challengeLevelNames[challengeLevel]} level →</button>}<button className="secondary" onClick={()=>chooseChallengeLevel(challengeLevel)}>Replay this level</button></div></div>:<div className="challenge-card"><div className="challenge-progress"><i style={{width:`${(challengeIndex+(feedback.startsWith("Correct")?1:0))/dailyQuestions.length*100}%`}}/></div><small>{currentDailyQuestion.tier} · {challengeIndex+1} of {dailyQuestions.length}</small><h2>{currentDailyQuestion.prompt}</h2><input aria-label="Your derivative answer" value={answer} onChange={e=>setAnswer(e.target.value)} onKeyDown={e=>e.key==="Enter"&&submitAnswer()} placeholder="Enter derivative, e.g. 2*x" disabled={feedback.startsWith("Correct")}/><div className="answer-actions"><button className="secondary" onClick={()=>setDailyHintOpen(value=>!value)}>{dailyHintOpen?"Hide hint":"Show hint"}</button><button className="primary" onClick={submitAnswer} disabled={feedback.startsWith("Correct")}>Check answer</button></div>{dailyHintOpen&&<div className="game-hint"><b>HINT</b><p>{currentDailyQuestion.hint}</p></div>}{feedback&&<div className={`feedback ${feedback.startsWith("Correct")?"correct":""}`} role="status">{feedback}</div>}{feedback.startsWith("Correct")&&<button className="primary next-game-question" onClick={advanceChallenge}>{challengeIndex+1===dailyQuestions.length?"Finish level":"Next question"} →</button>}</div>}</>}
         {tab==="lab"&&<><header className="module-header"><div><div className="eyebrow">MATHEMATICS LAB</div><h1>Interactive Differentiation Lab</h1></div><button className="secondary" onClick={()=>navigate("graph")}>Open Graph Academy</button></header><div className="lab-grid"><section className="lab-panel"><label>FUNCTION OF x</label><input className="expression" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&solve()} placeholder="e.g. sin(x)*x^2"/><button className="primary full" onClick={solve}>Differentiate <span>→</span></button>{error&&<div className="form-error">{error}</div>}{derivative&&<><div className="answer-box"><small>SOLUTION</small><h2>f′(x) = {derivative}</h2>{second&&<p>Second derivative: f″(x) = {second}</p>}</div><div className="solution-steps"><b>1 · Identify</b><p>Differentiate f(x) = {original} with respect to x.</p><b>2 · Apply the rules</b><p>The symbolic engine identifies the applicable differentiation structures.</p><b>3 · Verify</b><p>The result is generated and evaluated using Nerdamer.</p></div></>}</section><section className="lab-panel"><div className="chart-title"><div><small>LIVE EXPLORATION</small><h2>Function &amp; derivative</h2></div></div>{derivative?<><Plot data={traces as any} layout={{autosize:true,height:390,paper_bgcolor:"var(--panel)",plot_bgcolor:"var(--panel)",font:{color:"var(--text)"},margin:{l:45,r:20,t:20,b:45},xaxis:{gridcolor:"var(--grid)"},yaxis:{gridcolor:"var(--grid)"},legend:{orientation:"h",y:-.15}}} config={{responsive:true,displaylogo:false,scrollZoom:true}} style={{width:"100%"}} useResizeHandler/><div className="sliders"><label>Selected x <input type="range" min={-range} max={range} step=".1" value={x0} onChange={e=>setX0(Number(e.target.value))}/><b>{formatNumber(x0)}</b></label><label>Graph range <input type="range" min="3" max="12" value={range} onChange={e=>setRange(Number(e.target.value))}/><b>±{range}</b></label></div></>:<div className="empty-chart">Enter a function and select “Differentiate” to generate its graph.</div>}</section></div></>}
       </div>
     </section>

@@ -72,6 +72,11 @@
 .game-picker button>span{font-size:24px}
 .game-picker button>b{font-size:13px}
 .game-picker button>small{font-size:10px;color:var(--muted)}
+.game-level-picker,.challenge-level-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.game-level-picker button,.challenge-level-picker button{display:grid;justify-items:start;gap:4px;min-height:58px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);text-align:left;font-size:10px;font-weight:800}
+.game-level-picker button.selected,.challenge-level-picker button.selected{border-color:var(--purple);background:color-mix(in srgb,var(--purple) 18%,var(--panel))}
+.game-level-picker button:disabled,.challenge-level-picker button:disabled{opacity:.55;cursor:not-allowed}
+.game-level-picker button>small,.challenge-level-picker button>small{color:var(--muted);font-size:9px;font-weight:500;line-height:1.35}
 .game-stage{display:grid;grid-template-columns:minmax(220px,.7fr) minmax(0,1.3fr);gap:16px;align-items:stretch}
 .game-character,.game-question-card{border:1px solid var(--line);border-radius:20px;background:radial-gradient(ellipse at 50% 20%,rgba(124,114,255,.13),transparent 52%),var(--panel);padding:24px}
 .game-character{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:350px}
@@ -95,6 +100,8 @@
 .game-complete{text-align:center}
 .game-complete h2{margin:10px 0}
 .game-complete>p{color:var(--muted)}
+.game-complete .answer-actions,.challenge-complete .answer-actions{flex-wrap:wrap}
+.challenge-complete>p{color:var(--muted)}
 .reality-lab>.module-header{align-items:flex-end}
 .reality-actions{flex-wrap:wrap;justify-content:flex-end}
 .reality-grid{grid-template-columns:minmax(280px,.8fr) minmax(0,1.2fr)}
