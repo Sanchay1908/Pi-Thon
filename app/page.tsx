@@ -263,6 +263,11 @@ export default function Pithon() {
           <path d="M0 560 C100 470 300 470 400 560 C500 650 700 650 800 560 C900 470 1100 470 1200 560 C1300 650 1500 650 1600 560 C1700 470 1900 470 2000 560 C2100 650 2300 650 2400 560 C2500 470 2700 470 2800 560 C2900 650 3100 650 3200 560 V900 H0Z" />
         </svg>
       </div>
+      <div className="math-symbol-field" aria-hidden="true">
+        {["∑", "∫", "π", "∂", "√", "∞", "Δ", "θ", "λ", "∇", "f′(x)"].map((symbol, index) => (
+          <span key={index} className={`math-symbol math-symbol-${index + 1}`}>{symbol}</span>
+        ))}
+      </div>
       <nav className="top-nav">
         <button className="brand" onClick={() => navigate("home")} aria-label="PI-THON home"><span className="brand-mark">±</span><span>PI-THON</span></button>
         <div className="nav-links">
