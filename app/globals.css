@@ -283,6 +283,22 @@ body{font-family:var(--font-nunito),ui-rounded,"Segoe UI",sans-serif}
 h1,h2,h3,h4,h5,h6,.brand,.side-brand b{font-family:var(--font-display),var(--font-nunito),ui-rounded,sans-serif}
 .hero-copy h1,.system-heading h1{letter-spacing:-.02em}
 .system-heading h1{font-family:var(--font-nunito),ui-rounded,"Segoe UI",sans-serif;font-weight:900;line-height:1.15}
+.home-progress-card{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:22px;border:1px solid color-mix(in srgb,var(--purple) 28%,var(--line));border-radius:20px;background:linear-gradient(145deg,color-mix(in srgb,var(--panel) 95%,var(--purple) 5%),var(--panel));box-shadow:0 18px 50px rgba(0,0,0,.18)}
+.home-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.home-progress-heading h2,.home-progress-guest h2{margin:6px 0;font-size:22px}
+.home-progress-heading p,.home-progress-guest p{margin:0;color:var(--muted);font-size:13px}
+.home-progress-total{display:grid;justify-items:end;gap:3px}
+.home-progress-total strong{color:var(--cyan);font-size:24px}
+.home-progress-total span{color:var(--muted);font-size:9px;font-weight:850;letter-spacing:.12em}
+.home-progress-plot{min-width:0}
+.home-progress-plot svg{display:block;width:100%;height:auto;max-height:230px;overflow:visible}
+.home-progress-gridline{stroke:var(--line);stroke-width:1;stroke-dasharray:4 6}
+.home-progress-line{fill:none;stroke:var(--cyan);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--cyan) 55%,transparent))}
+.home-progress-point{fill:var(--purple);stroke:var(--panel);stroke-width:3}
+.home-progress-labels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:-2px;color:var(--muted);font-size:10px;text-align:center}
+.home-progress-message{margin:4px 0 0;color:var(--muted);font-size:12px;text-align:center}
+.home-progress-guest{grid-template-columns:1fr auto;align-items:center;gap:20px}
+@media(max-width:720px){.home-progress-card{padding:17px;border-radius:16px}.home-progress-heading h2,.home-progress-guest h2{font-size:19px}.home-progress-heading p,.home-progress-guest p{font-size:11px}.home-progress-total strong{font-size:20px}.home-progress-total span{font-size:8px}.home-progress-labels{font-size:8px}.home-progress-guest{grid-template-columns:1fr}.home-progress-guest .primary{justify-self:start}}
 .system-heading h1 .welcome-name{background:linear-gradient(100deg,#8b82ff,#25c8df);background-clip:text;color:transparent}
 .graph-output{min-width:0}
 .graph-output .chart-title{margin-bottom:8px}

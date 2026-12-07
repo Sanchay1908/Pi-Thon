@@ -292,7 +292,7 @@ export default function Pithon() {
       </nav>
       {customizeOpen && <AppearancePanel appearance={appearance} onChange={updateAppearance} notice={appearanceNotice} onClose={() => setCustomizeOpen(false)} />}
 
-      {view === "home" && <Home navigate={navigate} />}
+      {view === "home" && <Home navigate={navigate} student={student} />}
       {view === "login" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
       {view === "signup" && <Auth mode="signup" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={register} navigate={navigate} />}
       {authenticated && view === "dashboard" && <Dashboard student={student} navigate={navigate} logout={logout} activityWarning={activityWarning} />}
@@ -987,7 +987,64 @@ function History() {
   return <section className="platform-page"><aside className="side-nav compact"><div className="side-label">HISTORY</div><button className="selected">◷ <span>Timeline</span></button><button>◎ <span>Mathematicians</span></button><button>∿ <span>Discoveries</span></button></aside><div className="content module-page"><header className="module-header"><div><div className="eyebrow">MATHEMATICS HISTORY</div><h1>How Calculus Changed Reality</h1></div></header><div className="timeline">{items.map((x,i)=><div className="timeline-item" key={x[0]}><div className="timeline-dot">{i+1}</div><small>{x[0]}</small><h2>{x[1]}</h2><p>{x[2]}</p></div>)}</div></div></section>;
 }
 
-function Home({ navigate }: { navigate: (view: View) => void }) {
+function HomeProgressGraph({ student }: { student: Student }) {
+  const [weeklyProgress, setWeeklyProgress] = useState<{ date: string; label: string; xp: number }[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    try {
+      const dailyXp = readDailyXp(localStorage.getItem(dailyXpKey(student.email)));
+      const today = new Date();
+      let total = 0;
+      setWeeklyProgress(Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(today);
+        date.setDate(today.getDate() - (6 - index));
+        const dateKey = localDateKey(date);
+        total += dailyXp[dateKey] || 0;
+        return { date: dateKey, label: date.toLocaleDateString(undefined, { weekday: "short" }), xp: total };
+      }));
+      setError("");
+    } catch {
+      setError("Your progress history could not be read from this browser.");
+    }
+  }, [student.email]);
+
+  const totalXp = weeklyProgress[weeklyProgress.length - 1]?.xp || 0;
+  const maxXp = Math.max(10, ...weeklyProgress.map(day => day.xp));
+  const points = weeklyProgress.map((day, index) => ({
+    ...day,
+    x: 32 + index * 89,
+    y: 160 - (day.xp / maxXp) * 120,
+  }));
+  const linePoints = points.map(point => `${point.x},${point.y}`).join(" ");
+  const areaPoints = points.length ? `32,160 ${linePoints} 566,160` : "";
+
+  return (
+    <section className="home-progress-card" aria-labelledby="home-progress-title">
+      <div className="home-progress-heading">
+        <div><div className="eyebrow">YOUR LEARNING JOURNEY</div><h2 id="home-progress-title">Progress this week</h2><p>XP earned over the last seven days</p></div>
+        <div className="home-progress-total"><strong>+{totalXp}</strong><span>XP THIS WEEK</span></div>
+      </div>
+      {error ? <p className="home-progress-message" role="alert">{error}</p> : (
+        <>
+          <div className="home-progress-plot">
+            <svg viewBox="0 0 600 190" role="img" aria-label={`Cumulative XP progress this week: ${totalXp} XP`}>
+              <defs><linearGradient id="home-progress-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--cyan)" stopOpacity=".3"/><stop offset="100%" stopColor="var(--cyan)" stopOpacity="0"/></linearGradient></defs>
+              {[40, 100, 160].map(y => <line key={y} x1="32" x2="566" y1={y} y2={y} className="home-progress-gridline" />)}
+              {points.length > 0 && <polygon points={areaPoints} fill="url(#home-progress-fill)" />}
+              {points.length > 0 && <polyline points={linePoints} className="home-progress-line" />}
+              {points.map(point => <g key={point.date}><title>{point.date}: {point.xp} cumulative XP</title><circle cx={point.x} cy={point.y} r="4" className="home-progress-point" /></g>)}
+            </svg>
+            <div className="home-progress-labels">{points.map(point => <span key={point.date}>{point.label}</span>)}</div>
+          </div>
+          {!totalXp && <p className="home-progress-message">Earn XP in a lesson or game to start your progress graph.</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Home({ navigate, student }: { navigate: (view: View) => void; student: Student | null }) {
   return (
     <section className="home">
       <div className="hero-orb orb-one">∫</div><div className="hero-orb orb-two">π</div>
@@ -1015,6 +1072,12 @@ function Home({ navigate }: { navigate: (view: View) => void }) {
           </svg>
         </div>
       </div>
+      {student ? <HomeProgressGraph student={student} /> : (
+        <section className="home-progress-card home-progress-guest">
+          <div><div className="eyebrow">YOUR LEARNING JOURNEY</div><h2>Track your progress</h2><p>Create a profile to see your personal XP progress graph here.</p></div>
+          <button className="primary" onClick={() => navigate("signup")}>Create your profile →</button>
+        </section>
+      )}
       <div className="experiences" id="experiences">
         <button className="experience-card" onClick={() => navigate("maths")}><span className="card-icon purple">∂</span><span><small>MATHEMATICS LAB</small><h3>Differentiation Academy</h3><p>Differentiate functions and explore their slopes.</p></span><span className="experience-link">Open lab →</span></button>
         <button className="experience-card" onClick={() => navigate("graph")}><span className="card-icon cyan">⌁</span><span><small>GRAPH STUDIO</small><h3>Visualise Every Function</h3><p>Plot curves, derivatives and 3D surfaces.</p></span><span className="experience-link">Open studio →</span></button>
