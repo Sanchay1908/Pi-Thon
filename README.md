@@ -1,6 +1,6 @@
 # PI-THON
 
-PI-THON is an interactive calculus learning website built with Next.js. Explore the differentiation and graph labs, play five calculus games, and run five adjustable real-world simulations without creating an account. Rounded Nunito body text and Fredoka headings give the interface a playful, readable style. Use **Customize** in the top navigation to choose a theme and accent, adjust text size, or change motion and wave-background settings. Use the speaker toggle to enable or mute button click sounds.
+PI-THON is an interactive calculus learning website built with Next.js. Explore the differentiation and graph labs, play five calculus games, and run five adjustable real-world simulations without creating an account. Rounded Nunito body text and bold, playful Lilita One headings give the interface a distinct style. Use **Customize** in the top navigation to choose a theme and accent, adjust text size, or change motion and wave-background settings. Use the speaker toggle to enable or mute button click sounds.
 
 ## Run locally
 
