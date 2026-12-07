@@ -601,7 +601,8 @@ function Reality() {
 }
 
 function RealityLab({ appearance }: { appearance: Appearance }) {
-  const [experiment,setExperiment]=useState<"projectile"|"force"|"oscillation"|"wave"|"circular">("projectile");
+  type Experiment="projectile"|"force"|"oscillation"|"wave"|"circular"|"energy"|"momentum"|"circuit";
+  const [experiment,setExperiment]=useState<Experiment>("projectile");
   const [parameter,setParameter]=useState(25);
   const [secondParameter,setSecondParameter]=useState(45);
   const [playing,setPlaying]=useState(false);
@@ -614,8 +615,11 @@ function RealityLab({ appearance }: { appearance: Appearance }) {
     oscillation:{title:"Simple Harmonic Motion",first:"Amplitude",firstUnit:"m",second:"Angular frequency",secondUnit:"rad/s",prompt:"If the angular frequency doubles, does the period get longer or shorter?",answers:["shorter","decrease","decreases","get smaller"]},
     wave:{title:"Wave Explorer",first:"Amplitude",firstUnit:"m",second:"Wave number",secondUnit:"rad/m",prompt:"If the wave number increases, what happens to the wavelength?",answers:["shorter","decrease","decreases","get smaller"]},
     circular:{title:"Circular Motion",first:"Radius",firstUnit:"m",second:"Angular speed",secondUnit:"rad/s",prompt:"If angular speed doubles while radius stays fixed, how does centripetal acceleration change?",answers:["four times","fourfold","quadruples","4x","four times greater"]},
+    energy:{title:"Energy Conservation",first:"Mass",firstUnit:"kg",second:"Drop height",secondUnit:"m",prompt:"Ignoring air resistance, what happens to total mechanical energy as an object falls?",answers:["stays constant","constant","conserved","remains constant"]},
+    momentum:{title:"Impulse & Momentum",first:"Applied force",firstUnit:"N",second:"Contact time",secondUnit:"s",prompt:"If the same force acts for twice as long, how does the impulse change?",answers:["doubles","double","twice","2x"]},
+    circuit:{title:"Ohm’s Law Circuit",first:"Resistance",firstUnit:"Ω",second:"Voltage",secondUnit:"V",prompt:"At a fixed voltage, what happens to current if resistance doubles?",answers:["halves","half","decreases by half","one half"]},
   }[experiment];
-  const x:number[]=[];const y:number[]=[];
+  const x:number[]=[];const y:number[]=[];const potentialEnergy:number[]=[];
   let metricLabel="",metric="",model="",observation="";
   if(experiment==="projectile"){
     const theta=secondParameter*Math.PI/180;
@@ -641,13 +645,33 @@ function RealityLab({ appearance }: { appearance: Appearance }) {
     metricLabel="Wavelength";metric=`${(2*Math.PI/waveNumber).toFixed(2)} m`;
     model="y(x) = A sin(kx)   ·   λ = 2π/k";
     observation=`One complete wave repeats every ${metric}. Increasing k packs more cycles into the same distance.`;
-  }else{
+  }else if(experiment==="circular"){
     const omega=secondParameter;
     const period=2*Math.PI/omega;
     for(let i=0;i<=120;i++){const time=period*i/120;x.push(parameter*Math.cos(omega*time));y.push(parameter*Math.sin(omega*time));}
     metricLabel="Centripetal acceleration";metric=`${(omega*omega*parameter).toFixed(1)} m/s²`;
     model="aᶜ = ω²r   ·   v = ωr";
     observation=`At radius ${parameter} m and angular speed ${omega} rad/s, the object moves at ${(omega*parameter).toFixed(1)} m/s.`;
+  }else if(experiment==="energy"){
+    const totalEnergy=parameter*9.81*secondParameter;
+    for(let i=0;i<=100;i++){
+      const drop=secondParameter*i/100;
+      x.push(drop);y.push(parameter*9.81*drop);potentialEnergy.push(totalEnergy-parameter*9.81*drop);
+    }
+    metricLabel="Total mechanical energy";metric=`${totalEnergy.toFixed(1)} J`;
+    model="E = K + U = ½mv² + mgh";
+    observation="As the object falls, gravitational potential energy converts to kinetic energy; their sum stays constant in this ideal model.";
+  }else if(experiment==="momentum"){
+    for(let i=0;i<=100;i++){const time=secondParameter*i/100;x.push(time);y.push(parameter*time);}
+    metricLabel="Impulse · change in momentum";metric=`${(parameter*secondParameter).toFixed(1)} N·s`;
+    model="J = Δp = FΔt";
+    observation=`A ${parameter} N force acting for ${secondParameter} s changes momentum by ${metric}.`;
+  }else{
+    const maxCurrent=secondParameter/parameter;
+    for(let i=0;i<=100;i++){const current=maxCurrent*i/100;x.push(current);y.push(parameter*current);}
+    metricLabel="Current";metric=`${maxCurrent.toFixed(2)} A`;
+    model="V = IR   ·   I = V/R";
+    observation=`At ${secondParameter} V across ${parameter} Ω, current is ${maxCurrent.toFixed(2)} A. The line’s slope is the resistance.`;
   }
   useEffect(()=>{
     if(!playing)return;
@@ -656,9 +680,9 @@ function RealityLab({ appearance }: { appearance: Appearance }) {
   },[playing,x.length]);
   useEffect(()=>{if(playing&&elapsed>=x.length-1)setPlaying(false);},[playing,elapsed,x.length]);
 
-  function choose(next:"projectile"|"force"|"oscillation"|"wave"|"circular"){
-    setExperiment(next);setParameter({projectile:25,force:10,oscillation:5,wave:5,circular:4}[next]);
-    setSecondParameter({projectile:45,force:5,oscillation:2,wave:4,circular:2}[next]);
+  function choose(next:Experiment){
+    setExperiment(next);setParameter({projectile:25,force:10,oscillation:5,wave:5,circular:4,energy:5,momentum:20,circuit:10}[next]);
+    setSecondParameter({projectile:45,force:5,oscillation:2,wave:4,circular:2,energy:10,momentum:0.5,circuit:12}[next]);
     setPlaying(false);setElapsed(0);setAnswer("");setMissionFeedback("");
   }
   function runSimulation(){
@@ -674,31 +698,33 @@ function RealityLab({ appearance }: { appearance: Appearance }) {
   const markerIndex=Math.min(elapsed,x.length-1);
   const chartAccent=appearanceChartAccents[appearance.accent];
   const chartTheme=appearanceChartThemes[appearance.theme];
-  const traces:any[]=[{x,y,type:"scatter",mode:"lines",line:{color:chartAccent.line,width:4},fill:experiment==="projectile"?"tozeroy":undefined,fillcolor:chartAccent.fill}];
+  const traces:any[]=[{x,y,type:"scatter",mode:"lines",name:experiment==="energy"?"Kinetic energy":undefined,line:{color:chartAccent.line,width:4},fill:experiment==="projectile"?"tozeroy":undefined,fillcolor:chartAccent.fill}];
+  if(experiment==="energy")traces.push({x,y:potentialEnergy,type:"scatter",mode:"lines",name:"Potential energy",line:{color:"#ff9f43",width:3}});
   if((playing||elapsed>0)&&x.length)traces.push({x:[x[markerIndex]],y:[y[markerIndex]],type:"scatter",mode:"markers",marker:{size:15,color:"#ff9f43",line:{color:"#fff",width:2}}});
-  const firstMaximum=experiment==="projectile"?50:experiment==="force"?30:10;
-  const secondMinimum=experiment==="projectile"?5:0.5;
-  const secondMaximum=experiment==="projectile"?85:experiment==="force"?10:8;
-  const xAxis=experiment==="projectile"?"Horizontal distance (m)":experiment==="force"?"Acceleration (m/s²)":experiment==="oscillation"?"Time (s)":experiment==="circular"?"Horizontal position (m)":"Position (m)";
-  const yAxis=experiment==="projectile"?"Height (m)":experiment==="force"?"Force (N)":experiment==="circular"?"Vertical position (m)":"Displacement (m)";
+  const firstMinimum=experiment==="energy"?0.5:experiment==="projectile"?5:1;
+  const firstMaximum=experiment==="projectile"?50:experiment==="force"?30:experiment==="momentum"?100:experiment==="circuit"?50:experiment==="energy"?20:10;
+  const secondMinimum=experiment==="projectile"?5:experiment==="circuit"?1:0.5;
+  const secondMaximum=experiment==="projectile"?85:experiment==="force"?10:experiment==="energy"?100:experiment==="momentum"?5:experiment==="circuit"?24:8;
+  const xAxis=experiment==="projectile"?"Horizontal distance (m)":experiment==="force"?"Acceleration (m/s²)":experiment==="oscillation"?"Time (s)":experiment==="circular"?"Horizontal position (m)":experiment==="energy"?"Distance fallen (m)":experiment==="momentum"?"Contact time (s)":experiment==="circuit"?"Current (A)":"Position (m)";
+  const yAxis=experiment==="projectile"?"Height (m)":experiment==="force"?"Force (N)":experiment==="circular"?"Vertical position (m)":experiment==="energy"?"Energy (J)":experiment==="momentum"?"Change in momentum (N·s)":experiment==="circuit"?"Voltage (V)":"Displacement (m)";
   const complete=elapsed>=x.length-1&&!playing;
   return (
     <section className="platform-page">
-      <aside className="side-nav compact">
+      <aside className="side-nav compact reality-nav" aria-label="Physics experiments">
         <div className="side-label">REALITY PROBLEMS</div>
-        {(["projectile","force","oscillation","wave","circular"] as const).map(id=><button key={id} className={experiment===id?"selected":""} onClick={()=>choose(id)}>{id==="projectile"?"↗":id==="force"?"⇆":id==="oscillation"?"∿":id==="wave"?"⌁":"◉"} <span>{{projectile:"Projectile Motion",force:"Forces",oscillation:"Simple Harmonic",wave:"Waves",circular:"Circular Motion"}[id]}</span></button>)}
+        {(["projectile","force","oscillation","wave","circular","energy","momentum","circuit"] as const).map(id=><button key={id} className={experiment===id?"selected":""} onClick={()=>choose(id)}>{id==="projectile"?"↗":id==="force"?"⇆":id==="oscillation"?"∿":id==="wave"?"⌁":id==="circular"?"◉":id==="energy"?"⚡":id==="momentum"?"↔":"⌁"} <span>{{projectile:"Projectile Motion",force:"Forces",oscillation:"Simple Harmonic",wave:"Waves",circular:"Circular Motion",energy:"Energy",momentum:"Impulse & Momentum",circuit:"Electric Circuits"}[id]}</span></button>)}
       </aside>
       <div className="content module-page reality-lab">
-        <header className="module-header"><div><div className="eyebrow">REAL-WORLD MATHEMATICS · INTERACTIVE LAB</div><h1>{settings.title}</h1><p className="game-intro">Change a parameter, predict what will happen, then run the experiment.</p></div><div className="reality-actions"><button className="primary" onClick={runSimulation}>{playing?"Pause simulation":complete?"Replay simulation":"Run simulation"} {playing?"Ⅱ":"▶"}</button><button className="secondary" onClick={()=>{setPlaying(false);setElapsed(0);}}>Reset</button></div></header>
+        <header className="module-header"><div><div className="eyebrow">PHYSICS CONCEPTS · INTERACTIVE LAB</div><h1>{settings.title}</h1><p className="game-intro">Change a parameter, predict the outcome, then run the model.</p></div><div className="reality-actions"><button className="primary" onClick={runSimulation}>{playing?"Pause simulation":complete?"Replay simulation":"Run simulation"} {playing?"Ⅱ":"▶"}</button><button className="secondary" onClick={()=>{setPlaying(false);setElapsed(0);}}>Reset</button></div></header>
         <div className="lab-grid reality-grid">
           <section className="lab-panel reality-controls">
             <div className="eyebrow">EXPERIMENT CONTROLS</div>
-            <div className="slider-control"><label>{settings.first} <b>{parameter} {settings.firstUnit}</b></label><input aria-label={settings.first} type="range" min={experiment==="projectile"?5:1} max={firstMaximum} step=".5" value={parameter} onChange={event=>{setParameter(Number(event.target.value));setElapsed(0);setPlaying(false);}}/></div>
+            <div className="slider-control"><label>{settings.first} <b>{parameter} {settings.firstUnit}</b></label><input aria-label={settings.first} type="range" min={firstMinimum} max={firstMaximum} step=".5" value={parameter} onChange={event=>{setParameter(Number(event.target.value));setElapsed(0);setPlaying(false);}}/></div>
             <div className="slider-control"><label>{settings.second} <b>{secondParameter} {settings.secondUnit}</b></label><input aria-label={settings.second} type="range" min={secondMinimum} max={secondMaximum} step=".5" value={secondParameter} onChange={event=>{setSecondParameter(Number(event.target.value));setElapsed(0);setPlaying(false);}}/></div>
             <div className="stat-card reality-result"><small>{metricLabel}</small><strong>{metric}</strong><p>{observation}</p></div>
-            <div className="graph-insight"><b>The model</b><p className="formula">{model}</p><p>{experiment==="projectile"?"Assumes a level launch and ignores air resistance.":experiment==="force"?"For a fixed mass, force increases in direct proportion to acceleration.":experiment==="oscillation"?"An ideal oscillator repeats the same motion each cycle.":experiment==="wave"?"A sine wave repeats after one wavelength, λ.":"The object moves at constant radius in an ideal horizontal circle."}</p></div>
+            <div className="graph-insight"><b>The model</b><p className="formula">{model}</p><p>{experiment==="projectile"?"Assumes a level launch and ignores air resistance.":experiment==="force"?"For a fixed mass, force increases in direct proportion to acceleration.":experiment==="oscillation"?"An ideal oscillator repeats the same motion each cycle.":experiment==="wave"?"A sine wave repeats after one wavelength, λ.":experiment==="circular"?"The object moves at constant radius in an ideal horizontal circle.":experiment==="energy"?"Ignores air resistance and other energy losses.":experiment==="momentum"?"Assumes a constant force acts throughout the contact time.":"Models an ohmic conductor at constant temperature."}</p></div>
           </section>
-          <section className="lab-panel reality-chart"><div className="chart-title"><div><div className="eyebrow">LIVE MODEL</div><h2>{playing?"Experiment running":complete?"Simulation complete":"Adjust the controls to explore"}</h2></div><span className={`simulation-status ${playing?"live":complete?"done":""}`}>{playing?"● LIVE":complete?"✓ DONE":"READY"}</span></div><Plot data={traces} layout={{autosize:true,height:440,paper_bgcolor:chartTheme.panel,plot_bgcolor:chartTheme.panel,font:{color:chartTheme.text},margin:{l:55,r:20,t:24,b:55},xaxis:{title:xAxis,gridcolor:chartTheme.grid},yaxis:{title:yAxis,gridcolor:chartTheme.grid,scaleanchor:experiment==="circular"?"x":undefined,scaleratio:1}}} config={{responsive:true,displaylogo:false}} style={{width:"100%"}} useResizeHandler/><div className="reality-mission"><div><div className="eyebrow">MAKE A PREDICTION</div><p>{settings.prompt}</p></div><div className="reality-answer"><input aria-label="Your prediction" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&checkMission()} placeholder="Type your prediction"/><button className="secondary" onClick={checkMission}>Check</button></div>{missionFeedback&&<div className={`lesson-feedback ${missionFeedback.startsWith("Exactly")?"correct":"incorrect"}`} role="status">{missionFeedback}</div>}</div></section>
+          <section className="lab-panel reality-chart"><div className="chart-title"><div><div className="eyebrow">LIVE MODEL</div><h2>{playing?"Experiment running":complete?"Simulation complete":"Adjust the controls to explore"}</h2></div><span className={`simulation-status ${playing?"live":complete?"done":""}`}>{playing?"● LIVE":complete?"✓ DONE":"READY"}</span></div><Plot data={traces} layout={{autosize:true,height:440,paper_bgcolor:chartTheme.panel,plot_bgcolor:chartTheme.panel,font:{color:chartTheme.text},showlegend:experiment==="energy",margin:{l:55,r:20,t:24,b:55},xaxis:{title:xAxis,gridcolor:chartTheme.grid},yaxis:{title:yAxis,gridcolor:chartTheme.grid,scaleanchor:experiment==="circular"?"x":undefined,scaleratio:1}}} config={{responsive:true,displaylogo:false}} style={{width:"100%"}} useResizeHandler/><div className="reality-mission"><div><div className="eyebrow">MAKE A PREDICTION</div><p>{settings.prompt}</p></div><div className="reality-answer"><input aria-label="Your prediction" value={answer} onChange={event=>setAnswer(event.target.value)} onKeyDown={event=>event.key==="Enter"&&checkMission()} placeholder="Type your prediction"/><button className="secondary" onClick={checkMission}>Check</button></div>{missionFeedback&&<div className={`lesson-feedback ${missionFeedback.startsWith("Exactly")?"correct":"incorrect"}`} role="status">{missionFeedback}</div>}</div></section>
         </div>
       </div>
     </section>
@@ -999,7 +1025,7 @@ function Home({ navigate }: { navigate: (view: View) => void }) {
           <button className="primary" onClick={() => navigate("games")}>Play a game <span>→</span></button>
           <button className="secondary" onClick={() => document.getElementById("experiences")?.scrollIntoView({ behavior: "smooth" })}>Explore PI-THON</button>
         </div>
-        <div className="trust-row"><span><b>5</b> Playable games</span><span><b>5</b> Live experiments</span><span><b>0</b> Sign-up required</span></div>
+        <div className="trust-row"><span><b>5</b> Playable games</span><span><b>8</b> Live experiments</span><span><b>0</b> Sign-up required</span></div>
       </div>
       <div className="hero-preview">
         <div className="preview-card">

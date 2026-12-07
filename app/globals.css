@@ -290,6 +290,13 @@ h1,h2,h3,h4,h5,h6,.brand,.side-brand b{font-family:var(--font-display),var(--fon
 .dashboard-progress-point{fill:var(--purple);stroke:var(--panel);stroke-width:3}
 .dashboard-progress-labels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:-2px;color:var(--muted);font-size:9px;text-align:center}
 @media(max-width:720px){.dashboard-progress-plot svg{height:122px}.dashboard-progress-labels{font-size:8px}}
+.reality-nav{scrollbar-width:thin;scrollbar-color:var(--purple) var(--panel)}
+@media(max-width:720px){
+  .reality-nav{position:sticky;top:64px;left:auto;right:auto;bottom:auto;z-index:35;display:flex;flex-direction:row;gap:6px;width:100%;height:auto;overflow-x:auto;overflow-y:hidden;padding:8px 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--nav)}
+  .reality-nav .side-label{display:none!important}
+  .reality-nav button{flex:0 0 auto;width:auto;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:6px;padding:8px 10px;overflow:visible;white-space:nowrap}
+  .reality-nav button span{display:inline!important;margin:0!important;max-width:none;overflow:visible;font-size:10px}
+}
 .system-heading h1 .welcome-name{background:linear-gradient(100deg,#8b82ff,#25c8df);background-clip:text;color:transparent}
 .graph-output{min-width:0}
 .graph-output .chart-title{margin-bottom:8px}
