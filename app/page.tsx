@@ -298,7 +298,7 @@ export default function Pithon() {
       {authenticated && view === "dashboard" && <Dashboard student={student} navigate={navigate} logout={logout} activityWarning={activityWarning} />}
       {!authenticated && view === "dashboard" && <Auth mode="login" name={authName} setName={setAuthName} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} error={authError} submit={login} navigate={navigate} />}
       {view === "maths" && <MathsLab award={award} navigate={navigate} signedIn={authenticated} />}
-      {view === "graph" && <GraphStudioInteractive award={award} />}
+      {view === "graph" && <GraphStudioInteractive award={award} appearance={appearance} />}
       {view === "tutor" && <MathCoach student={student} />}
       {view === "games" && <Games award={award} signedIn={authenticated} />}
       {view === "reality" && <RealityLab appearance={appearance} />}
@@ -381,47 +381,55 @@ function GraphStudio({ award }: { award:(n:number)=>void }) {
   return <section className="platform-page"><aside className="side-nav compact"><div className="side-label">GRAPH ACADEMY</div><button className="selected">⌁ <span>Graph Studio</span></button><button>◎ <span>2D Graphs</span></button><button>◈ <span>3D Surfaces</span></button><button>↗ <span>Derivatives</span></button></aside><div className="content module-page"><header className="module-header"><div><div className="eyebrow">GRAPH ACADEMY</div><h1>Interactive Graph Studio</h1></div><div className="segmented"><button className={dim==="2D"?"active":""} onClick={()=>setDim("2D")}>2D</button><button className={dim==="3D"?"active":""} onClick={()=>setDim("3D")}>3D</button></div></header><div className="lab-grid graph-grid"><section className="lab-panel"><label>FUNCTION</label><input className="expression" value={formula} onChange={e=>setFormula(e.target.value)} placeholder="Example: a*x^2+b*x+c"/>{formula.includes("a*x^2")&&<><div className="slider-control"><label>a <b>{a}</b></label><input type="range" min="-3" max="3" step=".1" value={a} onChange={e=>setA(Number(e.target.value))}/></div><div className="slider-control"><label>b <b>{b}</b></label><input type="range" min="-8" max="8" step=".1" value={b} onChange={e=>setB(Number(e.target.value))}/></div><div className="slider-control"><label>c <b>{c}</b></label><input type="range" min="-8" max="8" step=".1" value={c} onChange={e=>setC(Number(e.target.value))}/></div></>}<div className="graph-insight"><b>Graph insight</b><p>{a>0?"The parabola opens upward.":a<0?"The parabola opens downward.":"The graph is linear."} The vertex moves with b and c.</p></div><button className="primary full" onClick={()=>award(10)}>Apply &amp; gain 10 XP</button></section><section className="lab-panel">{dim==="2D"?<Plot data={[{x:xs,y:ys,type:"scatter",mode:"lines",line:{color:"#7c8cff",width:4}},{x:[-8,8],y:[0,0],type:"scatter",mode:"lines",line:{color:"#8993ac",width:1}}]} layout={{autosize:true,height:430,paper_bgcolor:"var(--panel)",plot_bgcolor:"var(--panel)",font:{color:"var(--text)"},margin:{l:45,r:20,t:20,b:45},xaxis:{gridcolor:"var(--grid)",zeroline:false},yaxis:{gridcolor:"var(--grid)",zeroline:false}}} config={{responsive:true,displaylogo:false,scrollZoom:true}} style={{width:"100%"}} useResizeHandler/>:<Plot data={[{z: (()=>{const z:number[][]=[];for(let y=-5;y<=5;y+=.5){const row:number[]=[];for(let x=-5;x<=5;x+=.5)row.push(a*x*x+b*x+c+y*y);z.push(row);}return z;})(),type:"surface",colorscale:"Electric"}]} layout={{autosize:true,height:430,paper_bgcolor:"var(--panel)",plot_bgcolor:"var(--panel)",font:{color:"var(--text)"},margin:{l:0,r:0,t:20,b:20}}} config={{responsive:true,displaylogo:false,scrollZoom:true}} style={{width:"100%"}} useResizeHandler/>}</section></div></div></section>;
 }
 
-function GraphStudioInteractive({ award }: { award:(n:number)=>void }) {
+function GraphStudioInteractive({ award, appearance }: { award:(n:number)=>void; appearance:Appearance }) {
   const [mode,setMode]=useState<"function"|"derivative"|"3D">("function");
   const [formula,setFormula]=useState("a*x^2+b*x+c");
   const [a,setA]=useState(1);const [b,setB]=useState(0);const [c,setC]=useState(0);
   const [error,setError]=useState("");const [rewarded,setRewarded]=useState(false);
   const quadratic=formula.replace(/\s/g,"")==="a*x^2+b*x+c";
   const expression=mode==="derivative"?safeDerivative(formula):formula;
+  const chartTheme=appearanceChartThemes[appearance.theme];
+  const chartAccent=appearanceChartAccents[appearance.accent];
   const xs:number[]=[];for(let i=0;i<=200;i++)xs.push(-8+16*i/200);
   const ys=xs.map(x=>evaluateNumberWithParameters(expression,x,a,b,c));
   const coords:number[]=[];for(let n=-5;n<=5;n+=.5)coords.push(n);
-  const surface=coords.map(y=>coords.map(x=>{
+  const surface=mode==="3D"?coords.map(y=>coords.map(x=>{
     try {const z=Number(evaluate(formula,{x,y,a,b,c}));return Number.isFinite(z)?z:null;}
     catch{return null;}
-  }));
+  })):[];
+  const graphValues=mode==="3D"?surface.flat():ys;
+  const hasGraphData=graphValues.some(value=>value!==null);
   function chooseMode(next:"function"|"derivative"|"3D"){
     setMode(next);setError("");
     if(next==="3D"&&formula==="a*x^2+b*x+c")setFormula("x^2+y^2");
     if(next==="function"&&formula==="x^2+y^2")setFormula("a*x^2+b*x+c");
+    if(next!==mode)setRewarded(false);
   }
   function plot(){
+    if(!formula.trim()){setError("Enter a function first.");return;}
     try {
-      if(!formula.trim())throw new Error("Enter a function first.");
       nerdamer(formula);
       if(mode==="derivative")nerdamer.diff(formula,"x");
-      setError("");
-      if(!rewarded){award(10);setRewarded(true);}
-    } catch {setError("Could not parse that expression. Try x^2, sin(x), or x^2+y^2.");}
+    } catch {setError("Could not parse that expression. Try x^2, sin(x), or x^2+y^2.");return;}
+    if(!hasGraphData){
+      setError(mode==="3D"?"This expression has no real surface values. Use a function of x and y.":"This expression has no real x-values. Use x for 2D graphs, or switch to 3D to graph x and y.");
+      return;
+    }
+    setError("");
+    if(!rewarded){award(10);setRewarded(true);}
   }
   return (
     <section className="platform-page">
       <aside className="side-nav compact">
         <div className="side-label">GRAPH ACADEMY</div>
-        <button className={mode==="function"?"selected":""} onClick={()=>chooseMode("function")}>⌁ <span>Graph Studio</span></button>
         <button className={mode==="function"?"selected":""} onClick={()=>chooseMode("function")}>◎ <span>2D Graphs</span></button>
         <button className={mode==="3D"?"selected":""} onClick={()=>chooseMode("3D")}>◈ <span>3D Surfaces</span></button>
         <button className={mode==="derivative"?"selected":""} onClick={()=>chooseMode("derivative")}>↗ <span>Derivatives</span></button>
       </aside>
       <div className="content module-page">
-        <header className="module-header"><div><div className="eyebrow">GRAPH ACADEMY</div><h1>{mode==="3D"?"3D Surface Studio":mode==="derivative"?"Derivative Graph Explorer":"Interactive Graph Studio"}</h1></div><div className="segmented"><button className={mode!=="3D"?"active":""} onClick={()=>chooseMode(mode==="derivative"?"derivative":"function")}>2D</button><button className={mode==="3D"?"active":""} onClick={()=>chooseMode("3D")}>3D</button></div></header>
+        <header className="module-header"><div><div className="eyebrow">GRAPH ACADEMY</div><h1>{mode==="3D"?"3D Surface Studio":mode==="derivative"?"Derivative Graph Explorer":"Interactive Graph Studio"}</h1></div><div className="segmented"><button className={mode!=="3D"?"active":""} onClick={()=>chooseMode("function")}>2D</button><button className={mode==="3D"?"active":""} onClick={()=>chooseMode("3D")}>3D</button></div></header>
         <div className="lab-grid graph-grid">
-          <section className="lab-panel">
+          <section className="lab-panel graph-controls">
             <label htmlFor="studio-expression">FUNCTION {mode==="3D"?"OF x AND y":"OF x"}</label>
             <input id="studio-expression" className="expression" value={formula} onChange={e=>{setFormula(e.target.value);setError("");setRewarded(false);}} placeholder={mode==="3D"?"Example: x^2+y^2":"Example: sin(x) or x^3-2*x"}/>
             {quadratic&&mode!=="3D"&&(
@@ -436,10 +444,12 @@ function GraphStudioInteractive({ award }: { award:(n:number)=>void }) {
             <button className="primary full" onClick={plot}>Plot function</button>
             {error&&<div className="graph-error" role="alert">{error}</div>}
           </section>
-          <section className="lab-panel">
-            {mode==="3D"
-              ? <Plot data={[{x:coords,y:coords,z:surface,type:"surface",colorscale:"Electric"}]} layout={{autosize:true,height:430,paper_bgcolor:"var(--panel)",plot_bgcolor:"var(--panel)",font:{color:"var(--text)"},margin:{l:0,r:0,t:20,b:20},scene:{xaxis:{title:"x"},yaxis:{title:"y"},zaxis:{title:"z"}}}} config={{responsive:true,displaylogo:false,scrollZoom:true}} style={{width:"100%"}} useResizeHandler/>
-              : <Plot data={[{x:xs,y:ys,type:"scatter",mode:"lines",name:mode==="derivative"?"f′(x)":"f(x)",line:{color:mode==="derivative"?"#22d3ee":"#7c8cff",width:4}}]} layout={{autosize:true,height:430,paper_bgcolor:"var(--panel)",plot_bgcolor:"var(--panel)",font:{color:"var(--text)"},margin:{l:45,r:20,t:20,b:45},xaxis:{gridcolor:"var(--grid)"},yaxis:{gridcolor:"var(--grid)"}}} config={{responsive:true,displaylogo:false,scrollZoom:true}} style={{width:"100%"}} useResizeHandler/>}
+          <section className="lab-panel graph-output">
+            <div className="chart-title"><div><div className="eyebrow">LIVE GRAPH</div><h2>{mode==="3D"?"Surface plot":mode==="derivative"?"Derivative f′(x)":"Function f(x)"}</h2></div></div>
+            {hasGraphData?mode==="3D"
+              ? <Plot data={[{x:coords,y:coords,z:surface,type:"surface",colorscale:"Electric"}]} layout={{autosize:true,height:380,paper_bgcolor:chartTheme.panel,plot_bgcolor:chartTheme.panel,font:{color:chartTheme.text},margin:{l:0,r:0,t:20,b:20},scene:{xaxis:{title:"x",gridcolor:chartTheme.grid,color:chartTheme.text},yaxis:{title:"y",gridcolor:chartTheme.grid,color:chartTheme.text},zaxis:{title:"z",gridcolor:chartTheme.grid,color:chartTheme.text}}}} config={{responsive:true,displaylogo:false,scrollZoom:true}} style={{width:"100%"}} useResizeHandler/>
+              : <Plot data={[{x:xs,y:ys,type:"scatter",mode:"lines",name:mode==="derivative"?"f′(x)":"f(x)",line:{color:mode==="derivative"?"#22d3ee":chartAccent.line,width:4}}]} layout={{autosize:true,height:380,paper_bgcolor:chartTheme.panel,plot_bgcolor:chartTheme.panel,font:{color:chartTheme.text},margin:{l:45,r:20,t:20,b:45},xaxis:{gridcolor:chartTheme.grid,zerolinecolor:chartTheme.grid},yaxis:{gridcolor:chartTheme.grid,zerolinecolor:chartTheme.grid}}} config={{responsive:true,displaylogo:false,scrollZoom:true}} style={{width:"100%"}} useResizeHandler/>
+              : <div className="empty-chart graph-empty">{mode==="3D"?"Enter a real function of x and y to see the surface.":mode==="derivative"?"Enter a differentiable function of x to see its derivative.":"Enter a real function of x to see its graph."}</div>}
           </section>
         </div>
       </div>
@@ -1134,7 +1144,7 @@ function Dashboard({ student, navigate, logout, activityWarning }: {
       </aside>
       <div className="content system-content">
         <header className="system-heading">
-          <div><div className="eyebrow">PI-THON / SYSTEM DASHBOARD</div><h1>Welcome back, {student.name}</h1><p>Your learning profile, progress, and next challenge.</p></div>
+          <div><div className="eyebrow">PI-THON / SYSTEM DASHBOARD</div><h1>Welcome back, <span className="welcome-name">{student.name}</span></h1><p>Your learning profile, progress, and next challenge.</p></div>
           <div className="system-online"><span><i/> PROFILE ACTIVE</span><small>Progress is stored on this browser</small></div>
         </header>
         {dashboardNotice&&<p className="system-notice" role="status">{dashboardNotice}</p>}
